@@ -9,11 +9,11 @@ Inicio: 2026-12-04 21:37 (UTC−5) · Fin de la Parte 1: 2026-12-04 23:16 (UTC�
 | S-03 | Las transferencias históricas de 4.1 se cargan tal cual, sin revalidarlas. | En hora de Colombia, C-1001 aplicó 5,1M el 1 de diciembre (T-0003 es 2026-12-02T01:30Z, o sea 20:30 del 1 de diciembre en Colombia), más que el límite de 5M; en UTC ese día suma 4,3M, así que el sistema anterior probablemente calculaba el día en UTC. El histórico es un hecho y la regla aplica a transferencias nuevas. | T-0003 se marcaría para revisión; la regla no cambia. |
 | S-04 | Los saldos de 4.1 son los saldos actuales y no se recalculan desde el histórico. | La tabla los entrega como el estado de las cuentas. | Un proceso de conciliación recalcularía los saldos. |
 | S-05 | Las 400.000 transferencias sintéticas son del cliente E-9001, aplicadas, repartidas entre las demás cuentas activas, terminan antes del día actual y no modifican saldos. | Son histórico para medir rendimiento; tocar saldos o el límite de hoy alteraría las pruebas funcionales. | Se ajusta `generate-transfers.sql`. |
-| S-06 | Una cuenta de origen propia pero bloqueada responde 422 `CUENTA_ORIGEN_NO_DISPONIBLE`. | El enunciado exige que ambas cuentas estén disponibles, pero el contrato solo trae el código para el destino. | Se cambia el código en `ErrorResponse.rejected`. |
+| S-06 | Una cuenta de origen propia pero bloqueada responde 422 `CUENTA_ORIGEN_NO_DISPONIBLE`. | El enunciado exige que ambas cuentas estén disponibles, pero el contrato solo trae el código para el destino. | Se cambia el código en `ErrorResponse.rejectionCode`. |
 | S-07 | Sin `X-Cliente-Id` se responde 401 `NO_AUTENTICADO`. | El contrato no define el caso y sin cliente no se puede autorizar nada. | Con autenticación real lo resolvería el filtro de seguridad. |
 | S-08 | Repetir una intención que fue rechazada devuelve el mismo 422. | El contrato pide "la misma respuesta original" y la original fue un 422. | Se respondería 200 con la transferencia rechazada. |
 | S-09 | Las transferencias entre cuentas propias cuentan para el límite diario. | El glosario suma "las transferencias aplicadas desde todas sus cuentas", sin excepciones. | Se excluirían en `sumAppliedAmount`. |
-| S-10 | El GET devuelve solo las transferencias enviadas desde la cuenta (`cuentaOrigen`), incluidas las rechazadas con su motivo. | El parámetro se llama `cuentaOrigen` y el histórico de la semilla incluye una rechazada. | Se agregaría un parámetro para incluir las recibidas. |
+| S-10 | El GET devuelve solo las transferencias enviadas desde la cuenta (`sourceAccount`), incluidas las rechazadas con su motivo. | El parámetro es la cuenta de origen y el histórico de la semilla incluye una rechazada. | Se agregaría un parámetro para incluir las recibidas. |
 | S-11 | Un cursor que no existe devuelve una página vacía. | El cursor solo lo genera la API; un valor inventado no debe revelar nada. | Se respondería 400. |
 | S-12 | El cliente web también reintenta cuando la conexión se corta sin respuesta (estado 0), además del timeout de 8 s y del 503. | En un celular con red inestable, un corte de conexión es el caso más común de "no recibir respuesta"; reintentar es seguro porque se reenvía la misma `Idempotency-Key`. | Se quita el estado 0 de `isRetryable`. |
 | S-13 | La pantalla muestra sus propios textos en español según el `code` del error; el `message` de la API (en inglés) es para quien integra. | Los textos para el cliente final pertenecen a la interfaz, no al contrato técnico. | Se usaría el `message` de la API directamente. |
@@ -175,11 +175,11 @@ Inicio: 2026-12-04 21:37 (UTC−5) · Fin de la Parte 1: 2026-12-04 23:16 (UTC�
 
 ### D-18 Formato de errores con `GlobalExceptionHandler`
 - **Tema:** diseño
-- **Contexto:** Todos los errores deben responder `{"codigo","mensaje","campos"}`.
+- **Contexto:** Todos los errores deben responder con el mismo formato: `{"code","message","fields"}`.
 - **Alternativas consideradas:** (a) Armar el error en cada controller. (b) Un `@RestControllerAdvice` y un `ErrorResponse` con los códigos del contrato.
-- **Decisión:** (b). Los rechazos de negocio se traducen a 422 con `ErrorResponse.rejected(motivo)`.
+- **Decisión:** (b). Los rechazos de negocio se traducen a 422 con `ErrorResponse.fromRejection(motivo)`.
 - **Por qué:** Un solo lugar define cómo se ve cada error.
-- **Consecuencias y trade-offs:** `campos` siempre viene, vacío cuando no aplica.
+- **Consecuencias y trade-offs:** `fields` siempre viene, vacío cuando no aplica.
 - **Dónde se ve:** `GlobalExceptionHandler`, `ErrorResponse`.
 
 ### D-19 Reloj inyectable y día calendario de Colombia
@@ -222,7 +222,7 @@ Inicio: 2026-12-04 21:37 (UTC−5) · Fin de la Parte 1: 2026-12-04 23:16 (UTC�
 - **Tema:** seguridad
 - **Contexto:** Solo se consultan cuentas del cliente, y los destinos de terceros deben ir enmascarados.
 - **Alternativas consideradas:** (a) Una consulta para autorizar y otra por cada transferencia para saber si el destino es propio. (b) Una consulta con las cuentas del cliente que sirve para las dos cosas.
-- **Decisión:** (b). Si `cuentaOrigen` no está entre las cuentas del cliente se responde 403 (igual si no existe); los destinos que no están en ese conjunto se enmascaran.
+- **Decisión:** (b). Si `sourceAccount` no está entre las cuentas del cliente se responde 403 (igual si no existe); los destinos que no están en ese conjunto se enmascaran.
 - **Por qué:** Dos consultas por página en total, sin importar cuántas transferencias tenga.
 - **Consecuencias y trade-offs:** Ninguna relevante: un cliente tiene pocas cuentas.
 - **Dónde se ve:** `TransferUseCaseImpl.getTransfers`.
@@ -334,6 +334,54 @@ Inicio: 2026-12-04 21:37 (UTC−5) · Fin de la Parte 1: 2026-12-04 23:16 (UTC�
 - **Consecuencias y trade-offs:** Al recargar, el tema vuelve al del sistema.
 - **Dónde se ve:** `styles.scss`, `ThemeService`.
 
+### D-35 Análisis del incidente desde la evidencia
+- **Tema:** proceso
+- **Contexto:** El extracto del 30 de noviembre muestra síntomas en varias capas a la vez: base de datos lenta, pool agotado, memoria llena, navegador bloqueado y reintentos.
+- **Alternativas consideradas:** (a) Atribuirlo al síntoma más visible (pool o memoria), que es lo que intentó el cambio de emergencia. (b) Recorrer el extracto línea por línea y descartar cada hipótesis con la línea que la contradice.
+- **Decisión:** (b). La causa raíz está en el servidor: un endpoint sin paginación que acumula todo el histórico con `collectList`. El pool y la memoria son consecuencias.
+- **Por qué:** Las líneas 27 y 28 demuestran que subir el pool y la memoria no resolvió nada, y la 05 que el índice sí se usaba. Cada decisión de rendimiento del corte (D-11, D-21, D-24) responde a esa causa.
+- **Consecuencias y trade-offs:** El corte todavía comparte el pool entre consultas y transferencias; queda como riesgo R-01.
+- **Dónde se ve:** `INCIDENTE.md`, `RIESGOS.md`.
+
+## Qué probé, qué no y por qué
+
+**Lo que probé:**
+
+| Qué | Cómo | Resultado |
+|---|---|---|
+| Reglas de negocio del dominio | Unitarias: `AccountTest`, `TransferTest` | Pasan |
+| Orquestación del caso de uso | Unitarias con mocks: `TransferUseCaseImplTest` (incluye el cálculo del día de Colombia) | Pasan |
+| Contrato del POST y del GET | Integración HTTP contra PostgreSQL real con Testcontainers: cada código (200, 201, 400, 401, 403, 409, 422), orden por fecha, paginación y enmascaramiento | Pasan |
+| Idempotencia | Repetición, conflicto, rechazo repetido y 10 reintentos simultáneos con la misma clave | Una sola transferencia |
+| Concurrencia | 16 transferencias simultáneas desde las dos cuentas de un cliente | Exactamente 5 M aplicados, sin saldos negativos |
+| Rendimiento | k6 con 50 usuarios concurrentes y 400.000 transferencias | GET p95 45,78 ms, POST p95 145,56 ms |
+| Cliente web | Vitest: interceptores (reintentos con tiempos simulados), servicio, validadores, enmascaramiento, formulario y página | 27 pruebas pasan |
+| Accesibilidad | axe-core en las pruebas del componente (4 estados) y en Chrome real (claro, oscuro, escritorio y móvil) | 0 violaciones |
+| Integración completa | Flujo en Chrome contra la API real, en Docker y en modo desarrollo (CORS), revisando las filas en la base | Funciona; el dinero total se conserva |
+
+**Lo que no probé y por qué:**
+
+- **Edge y Firefox.** Las pruebas en navegador se hicieron en Chrome. Edge usa el mismo motor; Firefox quedó sin probar por tiempo. La pantalla usa HTML y CSS estándar, sin APIs propias de un navegador.
+- **Lectores de pantalla.** No probé con NVDA ni VoiceOver. axe cubre reglas automáticas, pero no reemplaza una prueba manual con usuarios de tecnologías de asistencia.
+- **Contraste en la prueba automatizada.** jsdom no calcula colores; el contraste se verificó en Chrome con un script local que no quedó en el repositorio (R-15).
+- **Prueba de carga sostenida o de estrés.** Medí 30 s por endpoint con 50 usuarios, que es lo que pide el enunciado; no busqué el punto de quiebre.
+- **Fallos de infraestructura.** No simulé la caída de la base de datos a mitad de una transacción; la confianza en ese caso viene de que todo ocurre en una sola transacción que se revierte completa.
+
 ## Lo que dejé fuera y por qué
 
+- **Autenticación real (OAuth2/OIDC).** El enunciado pide simularla con `X-Cliente-Id`; la autorización sobre las cuentas sí está implementada.
+- **Endpoint de cuentas o saldos.** El enunciado no lo pide y no se deben agregar endpoints; por eso la pantalla toma las cuentas de la sesión simulada y no muestra saldos.
+- **Lista de beneficiarios inscritos.** Requeriría un endpoint y una entidad adicionales; el destino se elige entre las cuentas propias o se digita (D-33).
+- **Migraciones con Flyway.** Para un corte con un esquema estable, `schema.sql` es suficiente (D-10, R-10).
+- **Pool de conexiones separado para consultas.** Con la paginación el riesgo baja mucho; separar el pool es la siguiente medida (R-01).
+- **Despliegue en la nube y alta fidelidad visual.** Fuera del alcance indicado en el enunciado.
+
 ## Si tuviera más tiempo
+
+1. Separar el pool de conexiones de consultas (o usar una réplica de lectura) y configurar `statement_timeout` y `lock_timeout` (R-01, R-05).
+2. Traducir errores transitorios de la base a 503 con `Retry-After`, para que el cliente reintente con la misma clave (R-07).
+3. Agregar espera aleatoria (*jitter*) a los reintentos del cliente y un *circuit breaker* (R-08).
+4. Proteger la intención de transferencia aunque el cliente recargue la página: antes de reenviar, buscar en el historial una transferencia igual reciente (R-03).
+5. Llevar al repositorio la revisión de accesibilidad en navegador real (Playwright + axe) y ejecutarla en Chrome, Edge y Firefox en el pipeline.
+6. Migrar el esquema a Flyway y particionar `transfers` por fecha (R-09, R-10).
+7. Implementar el filtro por rango de fechas siguiendo `GUIA-EXTENSION.md`.
