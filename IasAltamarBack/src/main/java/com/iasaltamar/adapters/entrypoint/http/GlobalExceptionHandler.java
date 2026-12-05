@@ -4,19 +4,17 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.JsonMappingException;
 import com.iasaltamar.core.domain.errors.IdempotencyConflictException;
 import com.iasaltamar.core.domain.errors.UnauthorizedAccountException;
-import org.springframework.core.MethodParameter;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.validation.FieldError;
+import org.springframework.web.bind.annotation.BindParam;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.bind.support.WebExchangeBindException;
-import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.server.MissingRequestValueException;
 import org.springframework.web.server.ServerWebInputException;
 
+import java.lang.reflect.Parameter;
 import java.util.List;
 
 @RestControllerAdvice
@@ -26,19 +24,10 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(WebExchangeBindException.class)
     public ResponseEntity<ErrorResponse> handleValidation(WebExchangeBindException ex) {
-        Class<?> requestType = ex.getTarget() == null ? Object.class : ex.getTarget().getClass();
         List<ErrorResponse.InvalidField> fields = ex.getFieldErrors().stream()
-                .map(error -> new ErrorResponse.InvalidField(jsonName(requestType, error), error.getDefaultMessage()))
-                .toList();
-        return ResponseEntity.badRequest().body(ErrorResponse.invalidData(fields));
-    }
-
-    @ExceptionHandler(HandlerMethodValidationException.class)
-    public ResponseEntity<ErrorResponse> handleParameterValidation(HandlerMethodValidationException ex) {
-        List<ErrorResponse.InvalidField> fields = ex.getParameterValidationResults().stream()
-                .map(result -> new ErrorResponse.InvalidField(
-                        requestName(result.getMethodParameter()),
-                        result.getResolvableErrors().get(0).getDefaultMessage()))
+                .map(error -> new ErrorResponse.InvalidField(
+                        contractName(ex.getTarget(), error.getField()),
+                        error.getDefaultMessage()))
                 .toList();
         return ResponseEntity.badRequest().body(ErrorResponse.invalidData(fields));
     }
@@ -71,18 +60,23 @@ public class GlobalExceptionHandler {
                 .body(ErrorResponse.of("IDEMPOTENCIA_CONFLICTO", "Idempotency key was already used with different data"));
     }
 
-    private static String jsonName(Class<?> requestType, FieldError error) {
-        try {
-            JsonProperty property = requestType.getDeclaredField(error.getField()).getAnnotation(JsonProperty.class);
-            return property == null ? error.getField() : property.value();
-        } catch (NoSuchFieldException e) {
-            return error.getField();
+    private static String contractName(Object target, String field) {
+        if (target == null || !target.getClass().isRecord()) {
+            return field;
         }
-    }
-
-    private static String requestName(MethodParameter parameter) {
-        RequestParam requestParam = parameter.getParameterAnnotation(RequestParam.class);
-        return requestParam == null ? parameter.getParameterName() : requestParam.value();
+        for (Parameter parameter : target.getClass().getDeclaredConstructors()[0].getParameters()) {
+            if (parameter.getName().equals(field)) {
+                JsonProperty jsonProperty = parameter.getAnnotation(JsonProperty.class);
+                BindParam bindParam = parameter.getAnnotation(BindParam.class);
+                if (jsonProperty != null) {
+                    return jsonProperty.value();
+                }
+                if (bindParam != null) {
+                    return bindParam.value();
+                }
+            }
+        }
+        return field;
     }
 
     private static String invalidField(ServerWebInputException ex) {

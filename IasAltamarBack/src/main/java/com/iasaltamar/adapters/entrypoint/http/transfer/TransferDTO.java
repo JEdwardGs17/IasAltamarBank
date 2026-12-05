@@ -2,6 +2,7 @@ package com.iasaltamar.adapters.entrypoint.http.transfer;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.iasaltamar.adapters.entrypoint.http.ErrorResponse;
+import com.iasaltamar.core.domain.constants.PaginationConstants;
 import com.iasaltamar.core.domain.constants.TransferConstants;
 import com.iasaltamar.core.domain.dto.TransferPage;
 import com.iasaltamar.core.domain.model.Transfer;
@@ -11,6 +12,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import org.springframework.web.bind.annotation.BindParam;
 
 import java.time.Instant;
 import java.util.List;
@@ -55,6 +57,30 @@ public final class TransferDTO {
                     .amount(amount)
                     .description(description)
                     .build();
+        }
+    }
+
+    public record Query(
+            @BindParam("cuentaOrigen")
+            @NotNull(message = "Is required")
+            @Pattern(regexp = ACCOUNT_NUMBER, message = "Must have 10 digits")
+            String sourceAccount,
+
+            @Pattern(regexp = "T-\\d{4,18}", message = "Is not a valid cursor")
+            String cursor,
+
+            @BindParam("limite")
+            @Min(value = 1, message = "Must be at least 1")
+            @Max(value = PaginationConstants.MAX_PAGE_SIZE, message = "Must be at most 100")
+            Integer limit
+    ) {
+
+        public Long cursorId() {
+            return cursor == null ? null : Long.valueOf(cursor.substring(2));
+        }
+
+        public int pageSize() {
+            return limit == null ? PaginationConstants.DEFAULT_PAGE_SIZE : limit;
         }
     }
 
@@ -119,10 +145,6 @@ public final class TransferDTO {
 
     static String formatId(Long id) {
         return String.format("T-%04d", id);
-    }
-
-    static Long parseId(String id) {
-        return id == null ? null : Long.valueOf(id.substring(2));
     }
 
     static String statusName(TransferStatus status) {

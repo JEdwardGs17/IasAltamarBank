@@ -1,14 +1,10 @@
 package com.iasaltamar.adapters.entrypoint.http.transfer;
 
 import com.iasaltamar.adapters.entrypoint.http.ErrorResponse;
-import com.iasaltamar.core.domain.constants.PaginationConstants;
 import com.iasaltamar.core.domain.dto.TransferResult;
 import com.iasaltamar.core.domain.model.Transfer;
 import com.iasaltamar.core.ports.input.TransferUseCase;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.Pattern;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -17,7 +13,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
 
@@ -42,24 +37,8 @@ public class TransferController {
     @GetMapping
     public Mono<TransferDTO.Page> getTransfers(
             @RequestHeader("X-Cliente-Id") String clientId,
-
-            @RequestParam("cuentaOrigen")
-            @Pattern(regexp = "\\d{10}", message = "Must have 10 digits")
-            String sourceAccount,
-
-            @RequestParam(value = "cursor", required = false)
-            @Pattern(regexp = "T-\\d{4,18}", message = "Is not a valid cursor")
-            String cursor,
-
-            @RequestParam(value = "limite", required = false)
-            @Min(value = 1, message = "Must be at least 1")
-            @Max(value = PaginationConstants.MAX_PAGE_SIZE, message = "Must be at most 100")
-            Integer limit) {
-        return transferUseCase.getTransfers(
-                        clientId,
-                        sourceAccount,
-                        TransferDTO.parseId(cursor),
-                        limit == null ? PaginationConstants.DEFAULT_PAGE_SIZE : limit)
+            @Valid TransferDTO.Query query) {
+        return transferUseCase.getTransfers(clientId, query.sourceAccount(), query.cursorId(), query.pageSize())
                 .map(TransferDTO.Page::fromDomain);
     }
 

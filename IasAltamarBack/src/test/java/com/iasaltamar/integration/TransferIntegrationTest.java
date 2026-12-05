@@ -1,6 +1,7 @@
 package com.iasaltamar.integration;
 
 import io.r2dbc.spi.ConnectionFactory;
+import org.hamcrest.Matchers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -257,12 +258,19 @@ class TransferIntegrationTest {
         }
 
         @Test
+        void missingAccountIsInvalid() {
+            get("C-1001", "limite=5")
+                    .expectStatus().isBadRequest()
+                    .expectBody().jsonPath("$.campos[0].campo").isEqualTo("cuentaOrigen");
+        }
+
+        @Test
         void invalidParametersAreListed() {
             get("C-1001", "cuentaOrigen=123&limite=101")
                     .expectStatus().isBadRequest()
                     .expectBody()
                     .jsonPath("$.codigo").isEqualTo("DATOS_INVALIDOS")
-                    .jsonPath("$.campos[*].campo").isEqualTo(List.of("cuentaOrigen", "limite"));
+                    .jsonPath("$.campos[*].campo").value(Matchers.containsInAnyOrder("cuentaOrigen", "limite"));
         }
     }
 

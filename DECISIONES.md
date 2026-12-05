@@ -130,7 +130,7 @@ Inicio: 2026-12-04 21:37 (UTC−5) · Fin de la Parte 1: <pendiente> · Fin: <pe
 - **Tema:** diseño
 - **Contexto:** El 400 `DATOS_INVALIDOS` debe listar los campos inválidos con los nombres del contrato.
 - **Alternativas consideradas:** (a) Validar a mano en el controller: más código y fácil de olvidar. (b) Bean Validation (`@NotNull`, `@Pattern`, `@Min`, `@Max`, `@Size`) en el DTO, como IASBank.
-- **Decisión:** (b). Los DTO tienen nombres en inglés y se mapean al JSON del contrato con `@JsonProperty` (`sourceAccount` ↔ `cuentaOrigen`); el `GlobalExceptionHandler` reporta en `campos` el nombre JSON del campo. Jackson no acepta decimales ni textos en `monto` (`accept-float-as-int` y `allow-coercion-of-scalars` en `false`).
+- **Decisión:** (b). El cuerpo del POST (`TransferDTO.Request`) y los parámetros del GET (`TransferDTO.Query`) son DTO con sus validaciones; el controller solo recibe el DTO validado y llama al caso de uso. Los nombres Java van en inglés y se mapean al contrato con `@JsonProperty` (cuerpo JSON) y `@BindParam` (query params); el `GlobalExceptionHandler` reporta en `campos` el nombre del contrato. Jackson no acepta decimales ni textos en `monto` (`accept-float-as-int` y `allow-coercion-of-scalars` en `false`).
 - **Por qué:** Las reglas de formato quedan declaradas en un solo lugar y Spring las ejecuta antes de llegar al caso de uso.
 - **Consecuencias y trade-offs:** Los errores de encabezados (`Idempotency-Key`) y los del cuerpo se reportan por separado.
 - **Dónde se ve:** `TransferDTO`, `GlobalExceptionHandler`, `application.yml`.
