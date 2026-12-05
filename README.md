@@ -48,7 +48,6 @@ Para detener: `docker compose down`. Con `docker compose down -v` también se bo
 ```bash
 git clone https://github.com/JEdwardGs17/IasAltamarBank.git
 cd IasAltamarBank
-git checkout develop
 docker compose up --build -d
 ```
 
