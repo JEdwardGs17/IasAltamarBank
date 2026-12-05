@@ -1,22 +1,38 @@
-<section class="card receipt" aria-labelledby="receipt-title">
-  <h2 id="receipt-title" #heading tabindex="-1">Transferencia aplicada</h2>
-  <p class="receipt-amount">{{ receipt().amount | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</p>
+<article class="receipt" aria-labelledby="receipt-title">
+  <header>
+    <span class="status-icon"><app-icon name="success" /></span>
+    <div>
+      <h3 id="receipt-title" #heading tabindex="-1">Transferencia aplicada</h3>
+      <p>El dinero ya está disponible en la cuenta de destino.</p>
+    </div>
+  </header>
+
+  <div class="amount">{{ receipt().amount | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</div>
+
+  <div class="route">
+    <div>
+      <small>Origen</small>
+      <strong>{{ receipt().sourceAccount | maskedAccount }}</strong>
+    </div>
+    <app-icon name="arrowRight" />
+    <div>
+      <small>Destino</small>
+      <strong>{{ receipt().destinationAccount | maskedAccount }}</strong>
+    </div>
+  </div>
+
   <dl class="details">
     <div>
-      <dt>Número de comprobante</dt>
-      <dd>{{ receipt().id }}</dd>
-    </div>
-    <div>
-      <dt>Cuenta de origen</dt>
-      <dd>{{ receipt().sourceAccount | maskedAccount }}</dd>
-    </div>
-    <div>
-      <dt>Cuenta de destino</dt>
-      <dd>{{ receipt().destinationAccount | maskedAccount }}</dd>
+      <dt>Comprobante</dt>
+      <dd class="mono">{{ receipt().id }}</dd>
     </div>
     <div>
       <dt>Fecha</dt>
       <dd>{{ receipt().createdAt | date: 'dd/MM/yyyy HH:mm' : '-0500' }}</dd>
     </div>
+    <div>
+      <dt>Estado</dt>
+      <dd><span class="badge success">Aplicada</span></dd>
+    </div>
   </dl>
-</section>
+</article>

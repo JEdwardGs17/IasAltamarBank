@@ -1,10 +1,56 @@
 <a class="skip-link" href="#main-content">Saltar al contenido</a>
 
-<header class="topbar">
-  <strong class="brand">Banco Altamar</strong>
-  <span class="session">Cliente {{ clientId }}</span>
-</header>
+<div class="layout" [class.sidebar-open]="sidebarOpen()">
+  <aside id="sidebar" class="sidebar" aria-label="Menú">
+    <div class="brand">
+      <span class="logo"><app-icon name="bank" /></span>
+      <div>
+        <strong>Banco Altamar</strong>
+        <small>Banca digital</small>
+      </div>
+    </div>
 
-<main id="main-content" class="content" tabindex="-1">
-  <router-outlet />
-</main>
+    <nav aria-label="Navegación principal">
+      <span class="section-title">Transferencias</span>
+      <a routerLink="/" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="sidebarOpen.set(false)">
+        <app-icon name="transfer" />
+        Transferir
+      </a>
+    </nav>
+
+    <div class="session">
+      <app-icon name="user" />
+      <div>
+        <small>Sesión</small>
+        <strong>Cliente {{ clientId }}</strong>
+      </div>
+    </div>
+
+    <button type="button" class="theme-toggle" (click)="theme.toggle()">
+      <app-icon [name]="theme.theme() === 'dark' ? 'sun' : 'moon'" />
+      {{ theme.theme() === 'dark' ? 'Modo claro' : 'Modo oscuro' }}
+    </button>
+  </aside>
+
+  <div class="sidebar-backdrop" (click)="sidebarOpen.set(false)"></div>
+
+  <div class="main">
+    <header class="topbar">
+      <button
+        type="button"
+        class="btn btn-ghost btn-sm"
+        aria-label="Abrir menú"
+        aria-controls="sidebar"
+        [attr.aria-expanded]="sidebarOpen()"
+        (click)="sidebarOpen.set(true)"
+      >
+        <app-icon name="menu" />
+      </button>
+      <strong>Banco Altamar</strong>
+    </header>
+
+    <main id="main-content" class="content" tabindex="-1">
+      <router-outlet />
+    </main>
+  </div>
+</div>

@@ -13,6 +13,7 @@ import { TransferService } from '../../../../core/services/transfer.service';
 import { TransferFormComponent } from '../../components/transfer-form/transfer-form.component';
 import { TransferHistoryComponent } from '../../components/transfer-history/transfer-history.component';
 import { TransferReceiptComponent } from '../../components/transfer-receipt/transfer-receipt.component';
+import { IconComponent } from '../../../../shared/components/icon/icon.component';
 import {
   API_ERROR_MESSAGES,
   NO_RESPONSE_MESSAGE,
@@ -26,8 +27,9 @@ interface PendingTransfer {
 
 @Component({
   selector: 'app-transfer-page',
-  imports: [TransferFormComponent, TransferHistoryComponent, TransferReceiptComponent],
+  imports: [IconComponent, TransferFormComponent, TransferHistoryComponent, TransferReceiptComponent],
   templateUrl: './transfer-page.component.html',
+  styleUrl: './transfer-page.component.scss',
 })
 export class TransferPageComponent implements OnInit {
   private readonly transferService = inject(TransferService);
