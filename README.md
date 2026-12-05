@@ -120,10 +120,11 @@ Encabezado: `X-Cliente-Id`.
 
 http://localhost:4201 trabaja con la sesión simulada del cliente `C-1001` y sus cuentas 4570018821 (Nómina) y 4570026134 (Gastos).
 
-- Arriba, el formulario: cuenta de origen, cuenta de destino, monto y descripción, validados con las mismas reglas del servidor.
+- Arriba, el formulario: cuenta de origen, cuenta de destino (otra cuenta propia u otra cuenta de Banco Altamar), monto y descripción, validados con las mismas reglas del servidor.
 - Al confirmar se muestra el comprobante; los errores aparecen junto a su campo o como mensaje general.
 - Abajo, las transferencias de la cuenta de origen seleccionada, con «Cargar más».
 - Si no hay respuesta en 8 segundos o la API responde 503, la pantalla reintenta hasta 2 veces con la misma `Idempotency-Key`.
+- Tema claro y oscuro: inicia con la preferencia del sistema y se cambia desde el menú lateral.
 
 ## Desarrollo local
 

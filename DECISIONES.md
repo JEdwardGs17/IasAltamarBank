@@ -295,7 +295,7 @@ Inicio: 2026-12-04 21:37 (UTC−5) · Fin de la Parte 1: 2026-12-04 23:16 (UTC�
   - Botones y campos de al menos 44 px (criterio 2.5.8).
   - `lang="es"`.
 - **Por qué:** Cubre los criterios que más afectan a un formulario de pago sin depender de terceros.
-- **Consecuencias y trade-offs:** El contraste no se puede calcular en las pruebas con jsdom; se revisa en el navegador.
+- **Consecuencias y trade-offs:** El contraste no se puede calcular en las pruebas con jsdom; por eso también se ejecutó axe-core en Chrome sobre la pantalla en modo claro y oscuro, en escritorio y en móvil, con 0 violaciones. Esa revisión llevó a oscurecer el gris secundario (4,4:1 → 5,0:1) y a permitir recorrer con teclado la tabla cuando tiene desplazamiento horizontal.
 - **Dónde se ve:** `TransferFormComponent`, `TransferReceiptComponent`, `TransferHistoryComponent`, `styles.scss`.
 
 ### D-31 Componente contenedor y componentes de presentación
@@ -311,10 +311,28 @@ Inicio: 2026-12-04 21:37 (UTC−5) · Fin de la Parte 1: 2026-12-04 23:16 (UTC�
 - **Tema:** pruebas
 - **Contexto:** Se piden pruebas del cliente y una revisión automática de accesibilidad.
 - **Alternativas consideradas:** (a) Solo pruebas de extremo a extremo: lentas y requieren todo el corte levantado. (b) Pruebas de componentes con Vitest (el ejecutor de Angular 21) y `axe-core` sobre la pantalla renderizada.
-- **Decisión:** (b): 24 pruebas de interceptores, servicio, validadores, enmascaramiento, formulario y página; axe revisa la pantalla inicial, con comprobante, con rechazo y con errores por campo.
+- **Decisión:** (b): 27 pruebas de interceptores, servicio, validadores, enmascaramiento, formulario y página; axe revisa la pantalla inicial, con comprobante, con rechazo y con errores por campo.
 - **Por qué:** Corren en segundos con `npm test` y prueban los casos críticos: reintentos con la misma clave, errores por campo y foco.
 - **Consecuencias y trade-offs:** jsdom no calcula contrastes; esa regla de axe se revisa en el navegador.
 - **Dónde se ve:** archivos `*.spec.ts` de `IasAltamarFront`.
+
+### D-33 Cuenta de destino: cuentas propias u otra cuenta del banco
+- **Tema:** seguridad
+- **Contexto:** Elegir el destino de una lista es más cómodo y evita errores de digitación, pero el número completo de una cuenta de tercero no puede llegar al navegador.
+- **Alternativas consideradas:** (a) Un select con todas las cuentas del banco: expone números completos de terceros y requiere un endpoint que el enunciado no pide. (b) Un campo de texto siempre: más errores de digitación al transferir entre cuentas propias. (c) Un select con las otras cuentas propias del cliente y la opción «Otra cuenta de Banco Altamar», que muestra el campo para digitar los 10 dígitos.
+- **Decisión:** (c). La cuenta de origen seleccionada no aparece como destino.
+- **Por qué:** Cubre los dos casos sin enviar al navegador ningún número de tercero.
+- **Consecuencias y trade-offs:** Una lista de beneficiarios inscritos requeriría un endpoint adicional.
+- **Dónde se ve:** `TransferFormComponent`.
+
+### D-34 Tema claro y oscuro con acento azul
+- **Tema:** diseño
+- **Contexto:** La pantalla debe verse bien con la preferencia del sistema del cliente y mantener el contraste AA en ambos temas.
+- **Alternativas consideradas:** (a) Solo tema claro. (b) Claro y oscuro con variables CSS, eligiendo el tema inicial según `prefers-color-scheme` y un botón para cambiarlo.
+- **Decisión:** (b), con acento azul (`#1d4ed8` en claro, `#60a5fa` sobre azul marino en oscuro). La elección no se guarda en el navegador.
+- **Por qué:** El azul transmite la identidad de un banco y todos los pares de color superan 4,5:1. No guardar la preferencia mantiene la regla de no usar el almacenamiento del navegador.
+- **Consecuencias y trade-offs:** Al recargar, el tema vuelve al del sistema.
+- **Dónde se ve:** `styles.scss`, `ThemeService`.
 
 ## Lo que dejé fuera y por qué
 
