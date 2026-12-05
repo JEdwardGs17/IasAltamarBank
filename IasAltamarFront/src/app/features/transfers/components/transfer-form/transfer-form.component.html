@@ -22,23 +22,49 @@
   </div>
 
   <div class="field">
-    <label for="destinationAccount">Cuenta de destino</label>
-    <input
-      id="destinationAccount"
+    <label for="destinationChoice">Cuenta de destino</label>
+    <select
+      id="destinationChoice"
       class="input"
-      formControlName="destinationAccount"
-      inputmode="numeric"
-      autocomplete="off"
-      maxlength="10"
+      formControlName="destinationChoice"
       required
-      [attr.aria-invalid]="hasError('destinationAccount')"
-      [attr.aria-describedby]="describedBy('destinationAccount')"
-    />
-    <span id="destinationAccount-hint" class="hint">10 dígitos, cuenta de Banco Altamar</span>
-    @if (hasError('destinationAccount')) {
-      <span id="destinationAccount-error" class="error">{{ errorMessage('destinationAccount') }}</span>
+      [attr.aria-invalid]="hasError('destinationChoice')"
+      [attr.aria-describedby]="describedBy('destinationChoice')"
+      (change)="selectDestination(form.controls.destinationChoice.value)"
+    >
+      <option value="" disabled>Selecciona una cuenta</option>
+      @for (account of destinationOptions(); track account.number) {
+        <option [value]="account.number">{{ account.alias }} · {{ account.number }}</option>
+      }
+      <option [value]="otherDestination">Otra cuenta de Banco Altamar</option>
+    </select>
+    <span id="destinationChoice-hint" class="hint">Una de tus cuentas u otra cuenta del banco</span>
+    @if (hasError('destinationChoice')) {
+      <span id="destinationChoice-error" class="error">{{ errorMessage('destinationChoice') }}</span>
     }
   </div>
+
+  @if (isOtherDestination) {
+    <div class="field">
+      <label for="destinationAccount">Número de la cuenta de destino</label>
+      <input
+        id="destinationAccount"
+        class="input"
+        formControlName="destinationAccount"
+        placeholder="Ej. 4570033307"
+        inputmode="numeric"
+        autocomplete="off"
+        maxlength="10"
+        required
+        [attr.aria-invalid]="hasError('destinationAccount')"
+        [attr.aria-describedby]="describedBy('destinationAccount')"
+      />
+      <span id="destinationAccount-hint" class="hint">10 dígitos</span>
+      @if (hasError('destinationAccount')) {
+        <span id="destinationAccount-error" class="error">{{ errorMessage('destinationAccount') }}</span>
+      }
+    </div>
+  }
 
   <div class="field">
     <label for="amount">Monto (COP)</label>
@@ -47,6 +73,7 @@
       class="input"
       formControlName="amount"
       appAmountInput
+      placeholder="Ej. 250.000"
       required
       [attr.aria-invalid]="hasError('amount')"
       [attr.aria-describedby]="describedBy('amount')"
@@ -63,6 +90,7 @@
       id="description"
       class="input"
       formControlName="description"
+      placeholder="Ej. Arriendo diciembre"
       autocomplete="off"
       [attr.maxlength]="descriptionMaxLength"
       [attr.aria-invalid]="hasError('description')"
@@ -76,7 +104,8 @@
     }
   </div>
 
-  <button type="submit" class="btn btn-primary" [disabled]="processing()" [attr.aria-busy]="processing()">
+  <button type="submit" class="btn btn-primary btn-block" [disabled]="processing()" [attr.aria-busy]="processing()">
+    <app-icon name="transfer" />
     {{ processing() ? 'Procesando…' : 'Confirmar transferencia' }}
   </button>
 </form>

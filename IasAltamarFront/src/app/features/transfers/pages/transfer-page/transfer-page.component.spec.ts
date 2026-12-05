@@ -62,6 +62,10 @@ describe('TransferPageComponent', () => {
 
   function fillAndSubmit(destination = '4570033307', amount = '250000'): void {
     const element: HTMLElement = fixture.nativeElement;
+    const destinationChoice = element.querySelector<HTMLSelectElement>('#destinationChoice')!;
+    destinationChoice.value = 'OTHER';
+    destinationChoice.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
     type(element.querySelector('#destinationAccount')!, destination);
     type(element.querySelector('#amount')!, amount);
     element.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();

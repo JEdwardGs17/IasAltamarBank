@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { CreateTransferRequest } from '../../../../core/models/transfer.model';
-import { TransferFormComponent } from './transfer-form.component';
+import { OTHER_DESTINATION, TransferFormComponent } from './transfer-form.component';
 
 describe('TransferFormComponent', () => {
   async function setup() {
@@ -15,7 +15,13 @@ describe('TransferFormComponent', () => {
   }
 
   function fill(component: TransferFormComponent, values: Partial<Record<string, unknown>>) {
-    component.form.patchValue({ destinationAccount: '4570033307', amount: 250000, description: '', ...values });
+    component.form.patchValue({
+      destinationChoice: OTHER_DESTINATION,
+      destinationAccount: '4570033307',
+      amount: 250000,
+      description: '',
+      ...values,
+    });
   }
 
   it('applies the same format rules as the server', async () => {
@@ -55,14 +61,48 @@ describe('TransferFormComponent', () => {
     const emitted: CreateTransferRequest[] = [];
     fixture.componentInstance.submitted.subscribe((request) => emitted.push(request));
 
+    document.body.appendChild(fixture.nativeElement);
     fixture.componentInstance.submit();
     await fixture.whenStable();
 
     expect(emitted).toHaveLength(0);
-    const destination: HTMLInputElement = fixture.nativeElement.querySelector('#destinationAccount');
+    const destination: HTMLSelectElement = fixture.nativeElement.querySelector('#destinationChoice');
     expect(destination.getAttribute('aria-invalid')).toBe('true');
-    expect(destination.getAttribute('aria-describedby')).toContain('destinationAccount-error');
+    expect(destination.getAttribute('aria-describedby')).toContain('destinationChoice-error');
     expect(document.activeElement).toBe(destination);
+    fixture.nativeElement.remove();
+  });
+
+  it('offers the other own accounts and another Altamar account as destination', async () => {
+    const fixture = await setup();
+    const options = [...fixture.nativeElement.querySelectorAll('#destinationChoice option')].map(
+      (option: HTMLOptionElement) => option.textContent?.trim(),
+    );
+
+    expect(options).toEqual(['Selecciona una cuenta', 'Gastos · 4570026134', 'Otra cuenta de Banco Altamar']);
+  });
+
+  it('uses an own account as destination without typing it', async () => {
+    const { componentInstance: form } = await setup();
+    const emitted: CreateTransferRequest[] = [];
+    form.submitted.subscribe((request) => emitted.push(request));
+
+    form.form.patchValue({ destinationChoice: '4570026134', amount: 100000 });
+    form.selectDestination('4570026134');
+    form.submit();
+
+    expect(emitted[0].destinationAccount).toBe('4570026134');
+  });
+
+  it('asks for the account number only for another Altamar account', async () => {
+    const fixture = await setup();
+    expect(fixture.nativeElement.querySelector('#destinationAccount')).toBeNull();
+
+    fixture.componentInstance.form.controls.destinationChoice.setValue(OTHER_DESTINATION);
+    fixture.componentInstance.selectDestination(OTHER_DESTINATION);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('#destinationAccount')).not.toBeNull();
   });
 
   it('shows the fields rejected by the server', async () => {
