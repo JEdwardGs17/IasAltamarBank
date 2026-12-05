@@ -204,6 +204,69 @@ class TransferIntegrationTest {
     }
 
     @Nested
+    class Queries {
+
+        @Test
+        void listsNewestFirstWithThirdPartyAccountsMasked() {
+            get("C-1001", "cuentaOrigen=4570018821")
+                    .expectStatus().isOk()
+                    .expectBody().json("""
+                            {"items":[
+                              {"id":"T-0004","estado":"RECHAZADA","motivo":"CUENTA_DESTINO_NO_DISPONIBLE",
+                               "cuentaOrigen":"4570018821","cuentaDestino":"XXXXXX1952","monto":300000,
+                               "creadaEn":"2026-12-02T02:10:00Z"},
+                              {"id":"T-0003","estado":"APLICADA","cuentaDestino":"4570026134","monto":800000},
+                              {"id":"T-0001","estado":"APLICADA","cuentaDestino":"XXXXXX3307","monto":2500000}
+                            ],"siguienteCursor":null}
+                            """);
+        }
+
+        @Test
+        void ordersByCreationDateAndNotById() {
+            database.sql("""
+                    INSERT INTO transfers (id, client_id, source_account, destination_account, amount, status, created_at)
+                    VALUES (100, 'C-1001', '4570018821', '4570033307', 1000, 'APPLIED', '2026-11-30T12:00:00Z')
+                    """).then().block();
+
+            get("C-1001", "cuentaOrigen=4570018821")
+                    .expectStatus().isOk()
+                    .expectBody().jsonPath("$.items[*].id").isEqualTo(List.of("T-0004", "T-0003", "T-0001", "T-0100"));
+        }
+
+        @Test
+        void paginatesWithTheCursor() {
+            get("C-1001", "cuentaOrigen=4570018821&limite=2")
+                    .expectStatus().isOk()
+                    .expectBody()
+                    .jsonPath("$.items[*].id").isEqualTo(List.of("T-0004", "T-0003"))
+                    .jsonPath("$.siguienteCursor").isEqualTo("T-0003");
+
+            get("C-1001", "cuentaOrigen=4570018821&limite=2&cursor=T-0003")
+                    .expectStatus().isOk()
+                    .expectBody()
+                    .jsonPath("$.items[*].id").isEqualTo(List.of("T-0001"))
+                    .jsonPath("$.siguienteCursor").isEmpty();
+        }
+
+        @ParameterizedTest
+        @CsvSource({"4570033307", "4570099999"})
+        void accountOfAnotherClientIsForbidden(String account) {
+            get("C-1001", "cuentaOrigen=" + account)
+                    .expectStatus().isForbidden()
+                    .expectBody().jsonPath("$.codigo").isEqualTo("CUENTA_NO_AUTORIZADA");
+        }
+
+        @Test
+        void invalidParametersAreListed() {
+            get("C-1001", "cuentaOrigen=123&limite=101")
+                    .expectStatus().isBadRequest()
+                    .expectBody()
+                    .jsonPath("$.codigo").isEqualTo("DATOS_INVALIDOS")
+                    .jsonPath("$.campos[*].campo").isEqualTo(List.of("cuentaOrigen", "limite"));
+        }
+    }
+
+    @Nested
     class InvalidRequests {
 
         @Test
@@ -263,6 +326,12 @@ class TransferIntegrationTest {
                 .header("Idempotency-Key", key.toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(body)
+                .exchange();
+    }
+
+    private WebTestClient.ResponseSpec get(String clientId, String query) {
+        return client.get().uri(TRANSFERS + "?" + query)
+                .header("X-Cliente-Id", clientId)
                 .exchange();
     }
 

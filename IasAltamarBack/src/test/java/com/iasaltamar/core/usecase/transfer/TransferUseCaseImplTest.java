@@ -67,7 +67,7 @@ class TransferUseCaseImplTest {
                 .amount(250_000)
                 .build();
 
-        when(transactionGateway.inTransaction(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        lenient().when(transactionGateway.inTransaction(any())).thenAnswer(invocation -> invocation.getArgument(0));
         lenient().when(accountGateway.save(any())).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
         lenient().when(transferGateway.save(any()))
                 .thenAnswer(invocation -> Mono.just(((Transfer) invocation.getArgument(0)).toBuilder().id(7L).build()));
@@ -157,6 +157,45 @@ class TransferUseCaseImplTest {
                 .verifyComplete();
 
         verify(transferGateway, never()).save(any());
+    }
+
+    @Test
+    void getTransfersMasksOnlyThirdPartyDestinations() {
+        Account expenses = new Account("4570026134", "C-1001", AccountType.CHECKING, "Gastos", AccountStatus.ACTIVE, 0);
+        when(accountGateway.findByClientId("C-1001")).thenReturn(Flux.just(source, expenses));
+        Transfer toOwnAccount = request.toBuilder().id(3L).destinationAccount("4570026134").build();
+        Transfer toThirdParty = request.toBuilder().id(1L).build();
+        when(transferGateway.findBySourceAccount("4570018821", null, 21)).thenReturn(Flux.just(toOwnAccount, toThirdParty));
+
+        StepVerifier.create(transferUseCase.getTransfers("C-1001", "4570018821", null, 20))
+                .assertNext(page -> {
+                    assertThat(page.items()).extracting(Transfer::getDestinationAccount)
+                            .containsExactly("4570026134", "XXXXXX3307");
+                    assertThat(page.nextCursor()).isNull();
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void getTransfersReturnsTheCursorWhenThereAreMorePages() {
+        when(accountGateway.findByClientId("C-1001")).thenReturn(Flux.just(source));
+        when(transferGateway.findBySourceAccount("4570018821", null, 2)).thenReturn(Flux.just(
+                request.toBuilder().id(4L).build(), request.toBuilder().id(3L).build()));
+
+        StepVerifier.create(transferUseCase.getTransfers("C-1001", "4570018821", null, 1))
+                .assertNext(page -> {
+                    assertThat(page.items()).hasSize(1);
+                    assertThat(page.nextCursor()).isEqualTo(4L);
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void getTransfersOfAnotherClientAccountIsUnauthorized() {
+        when(accountGateway.findByClientId("C-1001")).thenReturn(Flux.just(source));
+
+        StepVerifier.create(transferUseCase.getTransfers("C-1001", "4570033307", null, 20))
+                .verifyError(UnauthorizedAccountException.class);
     }
 
     @Test
