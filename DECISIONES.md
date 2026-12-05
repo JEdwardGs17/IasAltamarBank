@@ -21,18 +21,18 @@ Inicio: 2026-12-04 21:37 (UTC−5) · Fin de la Parte 1: 2026-12-04 23:16 (UTC�
 ### D-01 Java 17, Spring Boot 3.5 y Gradle
 - **Tema:** stack
 - **Contexto:** El enunciado exige Java 17+, Spring Boot 3 y WebFlux. Spring Initializr ya solo ofrece Spring Boot 4.
-- **Alternativas consideradas:** (a) Spring Boot 4: más reciente, pero incumple el requisito. (b) Maven: igual de válido, pero el equipo ya trabaja con Gradle. (c) Spring Boot 3.5.16 con Gradle Groovy y wrapper.
-- **Decisión:** (c), con la misma configuración del proyecto de referencia IASBank.
+- **Alternativas consideradas:** (a) Spring Boot 4: más reciente, pero incumple el requisito. (b) Maven: igual de válido, pero más verboso para declarar el build. (c) Spring Boot 3.5.16 con Gradle Groovy y wrapper.
+- **Decisión:** (c).
 - **Por qué:** Cumple el stack exigido y cualquiera compila con `./gradlew` sin instalar Gradle.
 - **Consecuencias y trade-offs:** Migrar a Spring Boot 4 queda como trabajo futuro.
 - **Dónde se ve:** `IasAltamarBack/build.gradle`.
 
-### D-02 Arquitectura hexagonal con la estructura de IASBank
+### D-02 Arquitectura hexagonal
 - **Tema:** arquitectura
 - **Contexto:** El corte lo revisarán arquitectura y seguridad, y lo extenderá un desarrollador junior.
 - **Alternativas consideradas:** (a) Capas controller/service/repository: menos archivos, pero la lógica de negocio queda mezclada con Spring y SQL. (b) Hexagonal: el núcleo (dominio y casos de uso) no depende del framework y se prueba sin base de datos.
-- **Decisión:** (b), con la misma estructura de IASBank: `core/domain`, `core/ports/input|output`, `core/usecase`, `adapters/entrypoint`, `adapters/repository` y `config`.
-- **Por qué:** Es una estructura conocida por el equipo, separa las reglas del negocio de la infraestructura y facilita extender el corte.
+- **Decisión:** (b), con la estructura `core/domain`, `core/ports/input|output`, `core/usecase`, `adapters/entrypoint`, `adapters/repository` y `config`.
+- **Por qué:** Separa las reglas del negocio de la infraestructura, cada capa tiene una sola responsabilidad y extender el corte significa agregar un puerto y su adaptador sin tocar el núcleo.
 - **Consecuencias y trade-offs:** Hay más archivos por funcionalidad (puerto, adaptador, entidad).
 - **Dónde se ve:** `IasAltamarBack/src/main/java/com/iasaltamar`.
 
@@ -50,23 +50,23 @@ Inicio: 2026-12-04 21:37 (UTC−5) · Fin de la Parte 1: 2026-12-04 23:16 (UTC�
 - **Contexto:** La base de datos debe levantarse localmente con un solo comando.
 - **Alternativas consideradas:** (a) Compose solo con la base de datos. (b) Compose con base de datos, API y web.
 - **Decisión:** (b): `docker compose up --build -d`.
-- **Por qué:** Quien revise la prueba levanta el corte completo con un comando, igual que en IASBank.
+- **Por qué:** Quien revise la prueba levanta el corte completo con un comando, sin instalar nada más que Docker.
 - **Consecuencias y trade-offs:** El primer build tarda unos minutos porque descarga dependencias.
 - **Dónde se ve:** `docker-compose.yml`, `IasAltamarBack/Dockerfile`, `IasAltamarFront/Dockerfile`.
 
-### D-05 Angular 21 con la estructura de IASBankFront
+### D-05 Angular 21 con componentes standalone
 - **Tema:** stack
 - **Contexto:** Se exige Angular 17+ para una pantalla que consume la API.
-- **Alternativas consideradas:** (a) NgModules: enfoque anterior de Angular. (b) Componentes standalone, `environments` con `apiUrl` y nginx como proxy en el contenedor, igual que IASBankFront.
+- **Alternativas consideradas:** (a) NgModules: enfoque anterior de Angular. (b) Componentes standalone, `environments` con `apiUrl` y nginx como proxy en el contenedor.
 - **Decisión:** (b), Angular 21 con SCSS y Vitest.
-- **Por qué:** Es la estructura actual de Angular y la que ya usa el equipo.
+- **Por qué:** Es el enfoque recomendado por Angular desde la versión 17: menos configuración y cada componente declara lo que usa.
 - **Consecuencias y trade-offs:** En desarrollo el navegador llama a la API en otro puerto, por eso la API habilita CORS solo para `http://localhost:4201`; en el contenedor nginx sirve web y API en el mismo origen.
 - **Dónde se ve:** `IasAltamarFront`, `CorsConfig`, `nginx.conf`.
 
 ### D-06 Modelo de dominio separado de la entidad de persistencia
 - **Tema:** diseño
 - **Contexto:** El enunciado pide dos entidades, Cuenta y Transferencia, y el núcleo no debe depender de Spring.
-- **Alternativas consideradas:** (a) Una sola clase anotada con `@Table` usada en todas las capas: menos código, pero el dominio queda atado a Spring Data. (b) Modelo de dominio (`Account`, `Transfer`) y entidad de persistencia (`AccountEntity`, `TransferEntity`) con `fromDomain` y `toDomain`, como IASBank.
+- **Alternativas consideradas:** (a) Una sola clase anotada con `@Table` usada en todas las capas: menos código, pero el dominio queda atado a Spring Data. (b) Modelo de dominio (`Account`, `Transfer`) y entidad de persistencia (`AccountEntity`, `TransferEntity`) con `fromDomain` y `toDomain`.
 - **Decisión:** (b).
 - **Por qué:** El dominio se prueba sin base de datos y la persistencia puede cambiar sin tocar las reglas.
 - **Consecuencias y trade-offs:** Un mapeo por entidad.
@@ -102,7 +102,7 @@ Inicio: 2026-12-04 21:37 (UTC−5) · Fin de la Parte 1: 2026-12-04 23:16 (UTC�
 ### D-10 Esquema y datos semilla con `schema.sql` y `data.sql`
 - **Tema:** datos
 - **Contexto:** Los datos de 4.1 deben quedar cargados al iniciar la aplicación.
-- **Alternativas consideradas:** (a) Flyway: migraciones versionadas, pero agrega JDBC y más configuración a un servicio reactivo. (b) `ConnectionFactoryInitializer` con `schema.sql` y `data.sql`, como IASBank.
+- **Alternativas consideradas:** (a) Flyway: migraciones versionadas, pero agrega JDBC y más configuración a un servicio reactivo. (b) `ConnectionFactoryInitializer` con `schema.sql` y `data.sql`.
 - **Decisión:** (b), con scripts idempotentes (`CREATE TABLE IF NOT EXISTS`, `ON CONFLICT DO NOTHING`).
 - **Por qué:** Es lo más simple para este corte y reiniciar la aplicación no duplica ni borra datos.
 - **Consecuencias y trade-offs:** En producción se migraría a Flyway para versionar cambios de esquema.
@@ -129,7 +129,7 @@ Inicio: 2026-12-04 21:37 (UTC−5) · Fin de la Parte 1: 2026-12-04 23:16 (UTC�
 ### D-13 Validación de entrada con `@Valid` en el DTO
 - **Tema:** diseño
 - **Contexto:** El 400 `DATOS_INVALIDOS` debe listar los campos inválidos con los nombres del contrato.
-- **Alternativas consideradas:** (a) Validar a mano en el controller: más código y fácil de olvidar. (b) Bean Validation (`@NotNull`, `@Pattern`, `@Min`, `@Max`, `@Size`) en el DTO, como IASBank.
+- **Alternativas consideradas:** (a) Validar a mano en el controller: más código y fácil de olvidar. (b) Bean Validation (`@NotNull`, `@Pattern`, `@Min`, `@Max`, `@Size`) en el DTO.
 - **Decisión:** (b). El cuerpo del POST (`TransferDTO.CreateTransferRequest`) y los parámetros del GET (`TransferDTO.TransferHistoryFilter`) son DTO con sus validaciones; el controller solo recibe el DTO validado y llama al caso de uso. Los nombres Java y JSON son los mismos, así cada error de validación sale con el nombre del campo sin traducciones. Jackson no acepta decimales ni textos en `amount` (`accept-float-as-int` y `allow-coercion-of-scalars` en `false`).
 - **Por qué:** Las reglas de formato quedan declaradas en un solo lugar y Spring las ejecuta antes de llegar al caso de uso.
 - **Consecuencias y trade-offs:** Los errores de encabezados (`Idempotency-Key`) y los del cuerpo se reportan por separado.
@@ -138,7 +138,7 @@ Inicio: 2026-12-04 21:37 (UTC−5) · Fin de la Parte 1: 2026-12-04 23:16 (UTC�
 ### D-14 Reglas de negocio en el modelo y rechazo como `BusinessRuleException`
 - **Tema:** diseño
 - **Contexto:** Las reglas (cuentas distintas, ambas activas, saldo y límite diario) deciden el código 422, y una transferencia rechazada se guarda sin mover dinero.
-- **Alternativas consideradas:** (a) Todas las validaciones en el caso de uso: el caso de uso crece y las reglas no se prueban aisladas. (b) Cada regla en la entidad dueña del dato (`Account.withdraw`, `Transfer.validateDifferentAccounts`, `Transfer.validateDailyLimit`), lanzando `BusinessRuleException` con su `RejectionReason`, como IASBank.
+- **Alternativas consideradas:** (a) Todas las validaciones en el caso de uso: el caso de uso crece y las reglas no se prueban aisladas. (b) Cada regla en la entidad dueña del dato (`Account.withdraw`, `Transfer.validateDifferentAccounts`, `Transfer.validateDailyLimit`), lanzando `BusinessRuleException` con su `RejectionReason`.
 - **Decisión:** (b). El caso de uso valida en orden (misma cuenta, origen activo, destino activo, límite diario, saldo) y, si alguna regla falla, guarda la transferencia como rechazada con `onErrorResume`.
 - **Por qué:** Cada regla vive con sus datos y se prueba sola; el caso de uso solo orquesta.
 - **Consecuencias y trade-offs:** El orden de validación define qué código recibe el cliente cuando fallan varias reglas a la vez.
@@ -157,7 +157,7 @@ Inicio: 2026-12-04 21:37 (UTC−5) · Fin de la Parte 1: 2026-12-04 23:16 (UTC�
 - **Tema:** patrón
 - **Contexto:** El reintento de una misma intención no puede aplicar la transferencia dos veces.
 - **Alternativas consideradas:** (a) Buscar la clave antes de bloquear: dos reintentos simultáneos no la encontrarían y uno fallaría contra la restricción única. (b) Buscarla después de bloquear las cuentas.
-- **Decisión:** (b). Misma clave y mismos datos (`isSameRequestAs`, como IASBank): se devuelve el resultado original (200, o el mismo 422). Misma clave con otros datos: 409 `IDEMPOTENCIA_CONFLICTO`.
+- **Decisión:** (b). Misma clave y mismos datos (`isSameRequestAs`): se devuelve el resultado original (200, o el mismo 422). Misma clave con otros datos: 409 `IDEMPOTENCIA_CONFLICTO`.
 - **Por qué:** El bloqueo hace que el reintento espere al original y encuentre su clave ya guardada. Probado con 10 reintentos simultáneos: un 201, nueve 200 y una sola transferencia.
 - **Consecuencias y trade-offs:** Un 400 o 403 no se guarda, así que su reintento vuelve a evaluarse.
 - **Dónde se ve:** `TransferUseCaseImpl.findOriginal`.
@@ -174,7 +174,7 @@ Inicio: 2026-12-04 21:37 (UTC−5) · Fin de la Parte 1: 2026-12-04 23:16 (UTC�
 ### D-18 Formato de errores con `GlobalExceptionHandler`
 - **Tema:** diseño
 - **Contexto:** Todos los errores deben responder `{"codigo","mensaje","campos"}`.
-- **Alternativas consideradas:** (a) Armar el error en cada controller. (b) Un `@RestControllerAdvice` y un `ErrorResponse` con los códigos del contrato, como IASBank.
+- **Alternativas consideradas:** (a) Armar el error en cada controller. (b) Un `@RestControllerAdvice` y un `ErrorResponse` con los códigos del contrato.
 - **Decisión:** (b). Los rechazos de negocio se traducen a 422 con `ErrorResponse.rejected(motivo)`.
 - **Por qué:** Un solo lugar define cómo se ve cada error.
 - **Consecuencias y trade-offs:** `campos` siempre viene, vacío cuando no aplica.
@@ -192,7 +192,7 @@ Inicio: 2026-12-04 21:37 (UTC−5) · Fin de la Parte 1: 2026-12-04 23:16 (UTC�
 ### D-20 Pruebas del POST
 - **Tema:** pruebas
 - **Contexto:** Hay que demostrar reglas, idempotencia y concurrencia, que dependen de la base de datos.
-- **Alternativas consideradas:** (a) Solo pruebas con mocks: no prueban los bloqueos. (b) Unitarias del modelo y del caso de uso, más integración HTTP con PostgreSQL real (Testcontainers), como IASBank.
+- **Alternativas consideradas:** (a) Solo pruebas con mocks: no prueban los bloqueos. (b) Unitarias del modelo y del caso de uso, más integración HTTP con PostgreSQL real (Testcontainers).
 - **Decisión:** (b): 34 pruebas, incluidas 10 solicitudes simultáneas con la misma clave y 16 simultáneas desde las dos cuentas de un cliente.
 - **Por qué:** Cada regla del contrato tiene una prueba que la demuestra contra el motor real.
 - **Consecuencias y trade-offs:** Las pruebas de integración requieren Docker.
@@ -201,7 +201,7 @@ Inicio: 2026-12-04 21:37 (UTC−5) · Fin de la Parte 1: 2026-12-04 23:16 (UTC�
 ### D-21 Paginación con cursor (keyset) en lugar de offset
 - **Tema:** rendimiento
 - **Contexto:** La cuenta 8800004417 tiene 400.000 transferencias y el incidente del 30 de noviembre lo causó una consulta que traía todo el histórico.
-- **Alternativas consideradas:** (a) `page` y `size` con `OFFSET` y un `COUNT(*)`, como IASBank: simple, pero cada página profunda recorre todas las filas anteriores y el conteo recorre la cuenta completa en cada consulta. (b) Cursor: la siguiente página empieza después de la última transferencia recibida, comparando `(created_at, id)`.
+- **Alternativas consideradas:** (a) `page` y `size` con `OFFSET` y un `COUNT(*)`: simple, pero cada página profunda recorre todas las filas anteriores y el conteo recorre la cuenta completa en cada consulta. (b) Cursor: la siguiente página empieza después de la última transferencia recibida, comparando `(created_at, id)`.
 - **Decisión:** (b). El cursor es el id de la última transferencia de la página (`T-0003`) y se piden `limite + 1` filas para saber si hay otra página, sin contar el total.
 - **Por qué:** El costo de cada página es el mismo sin importar la profundidad. Medido con 400.000 transferencias: la primera página responde en 20 ms y la página en la posición 390.000 en 31 ms (0,24 ms en la base de datos).
 - **Consecuencias y trade-offs:** No se puede saltar a una página arbitraria ni mostrar el total de páginas; para un histórico que se recorre hacia atrás no hace falta.
