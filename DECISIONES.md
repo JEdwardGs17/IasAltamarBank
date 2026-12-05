@@ -329,7 +329,7 @@ Inicio: 2026-12-04 21:37 (UTC−5) · Fin de la Parte 1: 2026-12-04 23:16 (UTC�
 - **Tema:** diseño
 - **Contexto:** La pantalla debe verse bien con la preferencia del sistema del cliente y mantener el contraste AA en ambos temas.
 - **Alternativas consideradas:** (a) Solo tema claro. (b) Claro y oscuro con variables CSS, eligiendo el tema inicial según `prefers-color-scheme` y un botón para cambiarlo.
-- **Decisión:** (b), con acento azul (`#1d4ed8` en claro, `#60a5fa` sobre azul marino en oscuro). La elección no se guarda en el navegador.
+- **Decisión:** (b), con acento azul: `#1d4ed8` sobre blanco en claro y `#60a5fa` sobre fondo negro con superficies gris casi negro en oscuro. La elección no se guarda en el navegador.
 - **Por qué:** El azul transmite la identidad de un banco y todos los pares de color superan 4,5:1. No guardar la preferencia mantiene la regla de no usar el almacenamiento del navegador.
 - **Consecuencias y trade-offs:** Al recargar, el tema vuelve al del sistema.
 - **Dónde se ve:** `styles.scss`, `ThemeService`.
