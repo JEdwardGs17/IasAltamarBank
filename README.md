@@ -50,9 +50,17 @@ cd IasAltamarFront && npm install && npm start  # web en http://localhost:4201
 
 ## Pruebas
 
+Todas las pruebas con un solo comando (requiere Docker para las pruebas de integración de la API):
+
 ```bash
-cd IasAltamarBack && ./gradlew test   # API: 44 pruebas, unitarias e integración con PostgreSQL real (requiere Docker)
-cd IasAltamarFront && npm test        # Web: 27 pruebas de componentes, interceptores y accesibilidad con axe-core
+./run-tests.sh
+```
+
+Ejecuta las 44 pruebas de la API (unitarias e integración con PostgreSQL real) y las 27 de la web (componentes, interceptores y accesibilidad con axe-core). También se pueden correr por separado:
+
+```bash
+cd IasAltamarBack && ./gradlew test
+cd IasAltamarFront && npm test
 ```
 
 ## Volumen sintético y rendimiento
