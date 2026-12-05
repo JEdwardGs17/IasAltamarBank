@@ -1,0 +1,22 @@
+<section class="card receipt" aria-labelledby="receipt-title">
+  <h2 id="receipt-title" #heading tabindex="-1">Transferencia aplicada</h2>
+  <p class="receipt-amount">{{ receipt().amount | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</p>
+  <dl class="details">
+    <div>
+      <dt>Número de comprobante</dt>
+      <dd>{{ receipt().id }}</dd>
+    </div>
+    <div>
+      <dt>Cuenta de origen</dt>
+      <dd>{{ receipt().sourceAccount | maskedAccount }}</dd>
+    </div>
+    <div>
+      <dt>Cuenta de destino</dt>
+      <dd>{{ receipt().destinationAccount | maskedAccount }}</dd>
+    </div>
+    <div>
+      <dt>Fecha</dt>
+      <dd>{{ receipt().createdAt | date: 'dd/MM/yyyy HH:mm' : '-0500' }}</dd>
+    </div>
+  </dl>
+</section>

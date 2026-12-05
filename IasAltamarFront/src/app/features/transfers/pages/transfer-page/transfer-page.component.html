@@ -1,0 +1,31 @@
+<h1>Transferir a cuentas Altamar</h1>
+
+<section class="card" aria-labelledby="form-title">
+  <h2 id="form-title">Nueva transferencia</h2>
+  <app-transfer-form
+    [accounts]="accounts"
+    [selectedSource]="selectedSource()"
+    [processing]="processing()"
+    [serverFieldErrors]="serverFieldErrors()"
+    (submitted)="confirmTransfer($event)"
+    (sourceAccountChange)="changeSource($event)"
+  />
+</section>
+
+<div role="alert" class="alert-region">
+  @if (errorMessage(); as message) {
+    <p class="alert error-alert">{{ message }}</p>
+  }
+</div>
+
+@if (receipt(); as receipt) {
+  <app-transfer-receipt [receipt]="receipt" />
+}
+
+<app-transfer-history
+  [sourceAccount]="selectedSource()"
+  [transfers]="history()"
+  [hasMore]="nextCursor() !== null"
+  [loading]="loadingHistory()"
+  (loadMore)="loadMoreHistory()"
+/>

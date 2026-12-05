@@ -1,1 +1,10 @@
-<router-outlet />
+<a class="skip-link" href="#main-content">Saltar al contenido</a>
+
+<header class="topbar">
+  <strong class="brand">Banco Altamar</strong>
+  <span class="session">Cliente {{ clientId }}</span>
+</header>
+
+<main id="main-content" class="content" tabindex="-1">
+  <router-outlet />
+</main>

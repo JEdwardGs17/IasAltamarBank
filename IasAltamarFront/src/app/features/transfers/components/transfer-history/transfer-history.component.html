@@ -1,0 +1,45 @@
+<section class="card" aria-labelledby="history-title" [attr.aria-busy]="loading()">
+  <h2 id="history-title">Transferencias de la cuenta {{ sourceAccount() }}</h2>
+
+  @if (transfers().length === 0 && !loading()) {
+    <p class="empty-state">Esta cuenta aún no tiene transferencias.</p>
+  } @else {
+    <div class="table-wrapper">
+      <table class="table">
+        <caption class="sr-only">Transferencias enviadas desde la cuenta {{ sourceAccount() }}, de la más reciente a la más antigua</caption>
+        <thead>
+          <tr>
+            <th scope="col">Fecha</th>
+            <th scope="col">Comprobante</th>
+            <th scope="col">Destino</th>
+            <th scope="col" class="num">Monto</th>
+            <th scope="col">Estado</th>
+            <th scope="col">Detalle</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (transfer of transfers(); track transfer.id) {
+            <tr>
+              <td>{{ transfer.createdAt | date: 'dd/MM/yyyy HH:mm' : '-0500' }}</td>
+              <td>{{ transfer.id }}</td>
+              <td>{{ transfer.destinationAccount | maskedAccount }}</td>
+              <td class="num">{{ transfer.amount | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</td>
+              <td>
+                <span class="badge" [class.success]="transfer.status === 'APLICADA'" [class.danger]="transfer.status === 'RECHAZADA'">
+                  {{ statusLabels[transfer.status] }}
+                </span>
+              </td>
+              <td>{{ transfer.rejectionReason ? reasonLabels[transfer.rejectionReason] : (transfer.description ?? '—') }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+  @if (hasMore()) {
+    <button type="button" class="btn btn-secondary" [disabled]="loading()" (click)="loadMore.emit()">
+      {{ loading() ? 'Cargando…' : 'Cargar más' }}
+    </button>
+  }
+</section>
