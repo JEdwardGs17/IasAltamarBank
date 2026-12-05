@@ -15,4 +15,6 @@ public interface AccountRepository extends ReactiveCrudRepository<AccountEntity,
             FOR UPDATE
             """)
     Flux<AccountEntity> lockForTransfer(String clientId, String destinationAccount);
+
+    Flux<AccountEntity> findByClientId(String clientId);
 }

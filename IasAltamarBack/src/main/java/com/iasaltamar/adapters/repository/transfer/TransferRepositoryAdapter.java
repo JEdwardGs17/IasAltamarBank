@@ -4,6 +4,7 @@ import com.iasaltamar.core.domain.model.Transfer;
 import com.iasaltamar.core.ports.output.TransferGateway;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.time.Instant;
@@ -30,5 +31,13 @@ public class TransferRepositoryAdapter implements TransferGateway {
     @Override
     public Mono<Long> sumAppliedAmount(String clientId, Instant from, Instant to) {
         return transferRepository.sumAppliedAmount(clientId, from, to);
+    }
+
+    @Override
+    public Flux<Transfer> findBySourceAccount(String sourceAccount, Long cursor, int limit) {
+        Flux<TransferEntity> page = cursor == null
+                ? transferRepository.findFirstPage(sourceAccount, limit)
+                : transferRepository.findPageAfter(sourceAccount, cursor, limit);
+        return page.map(TransferEntity::toDomain);
     }
 }

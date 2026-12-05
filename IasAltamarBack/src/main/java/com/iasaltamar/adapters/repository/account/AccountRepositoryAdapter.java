@@ -20,6 +20,12 @@ public class AccountRepositoryAdapter implements AccountGateway {
     }
 
     @Override
+    public Flux<Account> findByClientId(String clientId) {
+        return accountRepository.findByClientId(clientId)
+                .map(AccountEntity::toDomain);
+    }
+
+    @Override
     public Mono<Account> save(Account account) {
         return accountRepository.save(AccountEntity.fromDomain(account))
                 .map(AccountEntity::toDomain);

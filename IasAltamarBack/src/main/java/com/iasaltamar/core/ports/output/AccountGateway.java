@@ -8,5 +8,7 @@ public interface AccountGateway {
 
     Flux<Account> lockForTransfer(String clientId, String destinationAccount);
 
+    Flux<Account> findByClientId(String clientId);
+
     Mono<Account> save(Account account);
 }

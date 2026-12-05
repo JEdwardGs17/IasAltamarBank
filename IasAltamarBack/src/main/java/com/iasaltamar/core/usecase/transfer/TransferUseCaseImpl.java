@@ -1,6 +1,7 @@
 package com.iasaltamar.core.usecase.transfer;
 
 import com.iasaltamar.core.domain.constants.TransferConstants;
+import com.iasaltamar.core.domain.dto.TransferPage;
 import com.iasaltamar.core.domain.dto.TransferResult;
 import com.iasaltamar.core.domain.errors.BusinessRuleException;
 import com.iasaltamar.core.domain.errors.IdempotencyConflictException;
@@ -19,6 +20,8 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @RequiredArgsConstructor
 public class TransferUseCaseImpl implements TransferUseCase {
@@ -44,6 +47,26 @@ public class TransferUseCaseImpl implements TransferUseCase {
                 });
 
         return transactionGateway.inTransaction(result);
+    }
+
+    @Override
+    public Mono<TransferPage> getTransfers(String clientId, String sourceAccount, Long cursor, int limit) {
+        return accountGateway.findByClientId(clientId)
+                .map(Account::getNumber)
+                .collect(Collectors.toSet())
+                .flatMap(ownAccounts -> {
+                    if (!ownAccounts.contains(sourceAccount)) {
+                        return Mono.error(new UnauthorizedAccountException());
+                    }
+                    return transferGateway.findBySourceAccount(sourceAccount, cursor, limit + 1)
+                            .map(transfer -> visibleTo(ownAccounts, transfer))
+                            .collectList()
+                            .map(transfers -> TransferPage.of(transfers, limit));
+                });
+    }
+
+    private static Transfer visibleTo(Set<String> ownAccounts, Transfer transfer) {
+        return ownAccounts.contains(transfer.getDestinationAccount()) ? transfer : transfer.maskDestination();
     }
 
     private Account findAuthorizedSource(Transfer request, Map<String, Account> accounts) {
