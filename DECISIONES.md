@@ -1,5 +1,5 @@
 # Registro de decisiones — DS-FS-20261203-ahxh
-Inicio: 2026-12-04 21:37 (UTC−5) · Fin de la Parte 1: <pendiente> · Fin: <pendiente>
+Inicio: 2026-12-04 21:37 (UTC−5) · Fin de la Parte 1: 2026-12-04 23:16 (UTC−5) · Fin: <pendiente>
 
 ## Supuestos
 | # | Supuesto | Por qué lo asumí | Qué cambiaría si es falso |
