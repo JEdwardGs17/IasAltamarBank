@@ -1,0 +1,15 @@
+spring:
+  application:
+    name: IasAltamarBack
+
+  r2dbc:
+    url: r2dbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5434}/ias_altamar
+    username: altamar
+    password: altamar
+
+server:
+  port: 8081
+
+logging:
+  level:
+    org.springframework.r2dbc: INFO
