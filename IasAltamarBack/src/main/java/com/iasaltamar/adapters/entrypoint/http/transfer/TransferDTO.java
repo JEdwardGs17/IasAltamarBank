@@ -1,5 +1,6 @@
 package com.iasaltamar.adapters.entrypoint.http.transfer;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.iasaltamar.adapters.entrypoint.http.ErrorResponse;
 import com.iasaltamar.core.domain.constants.TransferConstants;
 import com.iasaltamar.core.domain.dto.TransferPage;
@@ -15,51 +16,55 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-public final class TransferDto {
+public final class TransferDTO {
 
     private static final String ACCOUNT_NUMBER = "\\d{10}";
 
-    private TransferDto() {
+    private TransferDTO() {
     }
 
     public record Request(
-            @NotNull(message = "Es obligatoria")
-            @Pattern(regexp = ACCOUNT_NUMBER, message = "Debe tener 10 dígitos")
-            String cuentaOrigen,
+            @JsonProperty("cuentaOrigen")
+            @NotNull(message = "Is required")
+            @Pattern(regexp = ACCOUNT_NUMBER, message = "Must have 10 digits")
+            String sourceAccount,
 
-            @NotNull(message = "Es obligatoria")
-            @Pattern(regexp = ACCOUNT_NUMBER, message = "Debe tener 10 dígitos")
-            String cuentaDestino,
+            @JsonProperty("cuentaDestino")
+            @NotNull(message = "Is required")
+            @Pattern(regexp = ACCOUNT_NUMBER, message = "Must have 10 digits")
+            String destinationAccount,
 
-            @NotNull(message = "Es obligatorio")
-            @Min(value = TransferConstants.MIN_AMOUNT, message = "Debe ser mínimo 1.000")
-            @Max(value = TransferConstants.MAX_AMOUNT, message = "Debe ser máximo 3.000.000")
-            Long monto,
+            @JsonProperty("monto")
+            @NotNull(message = "Is required")
+            @Min(value = TransferConstants.MIN_AMOUNT, message = "Must be at least 1,000")
+            @Max(value = TransferConstants.MAX_AMOUNT, message = "Must be at most 3,000,000")
+            Long amount,
 
-            @Size(max = 60, message = "Debe tener máximo 60 caracteres")
-            @Pattern(regexp = "[^\\p{Cc}]*", message = "No puede tener caracteres de control")
-            String descripcion
+            @JsonProperty("descripcion")
+            @Size(max = 60, message = "Must have at most 60 characters")
+            @Pattern(regexp = "[^\\p{Cc}]*", message = "Must not contain control characters")
+            String description
     ) {
 
         public Transfer toDomain(String clientId, UUID idempotencyKey) {
             return Transfer.builder()
                     .clientId(clientId)
                     .idempotencyKey(idempotencyKey)
-                    .sourceAccount(cuentaOrigen)
-                    .destinationAccount(cuentaDestino)
-                    .amount(monto)
-                    .description(descripcion)
+                    .sourceAccount(sourceAccount)
+                    .destinationAccount(destinationAccount)
+                    .amount(amount)
+                    .description(description)
                     .build();
         }
     }
 
     public record Response(
-            String id,
-            String estado,
-            String cuentaOrigen,
-            String cuentaDestino,
-            long monto,
-            Instant creadaEn
+            @JsonProperty("id") String id,
+            @JsonProperty("estado") String status,
+            @JsonProperty("cuentaOrigen") String sourceAccount,
+            @JsonProperty("cuentaDestino") String destinationAccount,
+            @JsonProperty("monto") long amount,
+            @JsonProperty("creadaEn") Instant createdAt
     ) {
 
         public static Response fromDomain(Transfer transfer) {
@@ -75,21 +80,21 @@ public final class TransferDto {
     }
 
     public record Item(
-            String id,
-            String estado,
-            String motivo,
-            String cuentaOrigen,
-            String cuentaDestino,
-            long monto,
-            String descripcion,
-            Instant creadaEn
+            @JsonProperty("id") String id,
+            @JsonProperty("estado") String status,
+            @JsonProperty("motivo") String rejectionReason,
+            @JsonProperty("cuentaOrigen") String sourceAccount,
+            @JsonProperty("cuentaDestino") String destinationAccount,
+            @JsonProperty("monto") long amount,
+            @JsonProperty("descripcion") String description,
+            @JsonProperty("creadaEn") Instant createdAt
     ) {
 
         public static Item fromDomain(Transfer transfer) {
             return new Item(
                     formatId(transfer.getId()),
                     statusName(transfer.getStatus()),
-                    transfer.getRejectionReason() == null ? null : ErrorResponse.rejected(transfer.getRejectionReason()).codigo(),
+                    transfer.getRejectionReason() == null ? null : ErrorResponse.codeOf(transfer.getRejectionReason()),
                     transfer.getSourceAccount(),
                     transfer.getDestinationAccount(),
                     transfer.getAmount(),
@@ -99,7 +104,10 @@ public final class TransferDto {
         }
     }
 
-    public record Page(List<Item> items, String siguienteCursor) {
+    public record Page(
+            @JsonProperty("items") List<Item> items,
+            @JsonProperty("siguienteCursor") String nextCursor
+    ) {
 
         public static Page fromDomain(TransferPage page) {
             return new Page(

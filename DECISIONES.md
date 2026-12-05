@@ -4,7 +4,7 @@ Inicio: 2026-12-04 21:37 (UTC−5) · Fin de la Parte 1: <pendiente> · Fin: <pe
 ## Supuestos
 | # | Supuesto | Por qué lo asumí | Qué cambiaría si es falso |
 |---|---|---|---|
-| S-01 | El código va en inglés; el contrato de la API conserva los nombres en español del enunciado (`/v1/transferencias`, `cuentaOrigen`, `SALDO_INSUFICIENTE`...). | El contrato se debe cumplir al pie de la letra y la convención del equipo es código en inglés. | Solo cambian los DTO. |
+| S-01 | Todo el código va en inglés (clases, campos, mensajes); el contrato de la API conserva los nombres y valores en español del enunciado (`/v1/transferencias`, `cuentaOrigen`, `SALDO_INSUFICIENTE`, `APLICADA`...), mapeados con `@JsonProperty`. | El contrato se debe cumplir al pie de la letra y la convención del equipo es código en inglés. Los mensajes de error son para el desarrollador; la pantalla muestra sus propios textos según el `codigo`. | Solo cambian los DTO. |
 | S-02 | Puertos locales: PostgreSQL 5434, API 8081, web 4201. | Los puertos por defecto (5432, 8080, 4200) suelen estar ocupados en un equipo de desarrollo. | Se cambian en `docker-compose.yml`, `application.yml` y `environment.ts`. |
 | S-03 | Las transferencias históricas de 4.1 se cargan tal cual, sin revalidarlas. | En hora de Colombia, C-1001 aplicó 5,1M el 1 de diciembre (T-0003 es 2026-12-02T01:30Z, o sea 20:30 del 1 de diciembre en Colombia), más que el límite de 5M; en UTC ese día suma 4,3M, así que el sistema anterior probablemente calculaba el día en UTC. El histórico es un hecho y la regla aplica a transferencias nuevas. | T-0003 se marcaría para revisión; la regla no cambia. |
 | S-04 | Los saldos de 4.1 son los saldos actuales y no se recalculan desde el histórico. | La tabla los entrega como el estado de las cuentas. | Un proceso de conciliación recalcularía los saldos. |
@@ -130,10 +130,10 @@ Inicio: 2026-12-04 21:37 (UTC−5) · Fin de la Parte 1: <pendiente> · Fin: <pe
 - **Tema:** diseño
 - **Contexto:** El 400 `DATOS_INVALIDOS` debe listar los campos inválidos con los nombres del contrato.
 - **Alternativas consideradas:** (a) Validar a mano en el controller: más código y fácil de olvidar. (b) Bean Validation (`@NotNull`, `@Pattern`, `@Min`, `@Max`, `@Size`) en el DTO, como IASBank.
-- **Decisión:** (b). Los records que representan el JSON del contrato (`TransferDto`, `ErrorResponse`) usan los nombres del contrato (`cuentaOrigen`, `monto`...), así cada error sale con el nombre correcto del campo. Jackson no acepta decimales ni textos en `monto` (`accept-float-as-int` y `allow-coercion-of-scalars` en `false`).
+- **Decisión:** (b). Los DTO tienen nombres en inglés y se mapean al JSON del contrato con `@JsonProperty` (`sourceAccount` ↔ `cuentaOrigen`); el `GlobalExceptionHandler` reporta en `campos` el nombre JSON del campo. Jackson no acepta decimales ni textos en `monto` (`accept-float-as-int` y `allow-coercion-of-scalars` en `false`).
 - **Por qué:** Las reglas de formato quedan declaradas en un solo lugar y Spring las ejecuta antes de llegar al caso de uso.
 - **Consecuencias y trade-offs:** Los errores de encabezados (`Idempotency-Key`) y los del cuerpo se reportan por separado.
-- **Dónde se ve:** `TransferDto`, `GlobalExceptionHandler`, `application.yml`.
+- **Dónde se ve:** `TransferDTO`, `GlobalExceptionHandler`, `application.yml`.
 
 ### D-14 Reglas de negocio en el modelo y rechazo como `BusinessRuleException`
 - **Tema:** diseño

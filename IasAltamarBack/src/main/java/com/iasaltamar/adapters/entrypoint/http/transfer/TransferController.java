@@ -34,33 +34,33 @@ public class TransferController {
     public Mono<ResponseEntity<?>> processTransfer(
             @RequestHeader("X-Cliente-Id") String clientId,
             @RequestHeader("Idempotency-Key") UUID idempotencyKey,
-            @Valid @RequestBody TransferDto.Request request) {
+            @Valid @RequestBody TransferDTO.Request request) {
         return transferUseCase.processTransfer(request.toDomain(clientId, idempotencyKey))
                 .map(TransferController::toResponse);
     }
 
     @GetMapping
-    public Mono<TransferDto.Page> getTransfers(
+    public Mono<TransferDTO.Page> getTransfers(
             @RequestHeader("X-Cliente-Id") String clientId,
 
-            @RequestParam
-            @Pattern(regexp = "\\d{10}", message = "Debe tener 10 dígitos")
-            String cuentaOrigen,
+            @RequestParam("cuentaOrigen")
+            @Pattern(regexp = "\\d{10}", message = "Must have 10 digits")
+            String sourceAccount,
 
-            @RequestParam(required = false)
-            @Pattern(regexp = "T-\\d{4,18}", message = "No es un cursor válido")
+            @RequestParam(value = "cursor", required = false)
+            @Pattern(regexp = "T-\\d{4,18}", message = "Is not a valid cursor")
             String cursor,
 
-            @RequestParam(required = false)
-            @Min(value = 1, message = "Debe ser mínimo 1")
-            @Max(value = PaginationConstants.MAX_PAGE_SIZE, message = "Debe ser máximo 100")
-            Integer limite) {
+            @RequestParam(value = "limite", required = false)
+            @Min(value = 1, message = "Must be at least 1")
+            @Max(value = PaginationConstants.MAX_PAGE_SIZE, message = "Must be at most 100")
+            Integer limit) {
         return transferUseCase.getTransfers(
                         clientId,
-                        cuentaOrigen,
-                        TransferDto.parseId(cursor),
-                        limite == null ? PaginationConstants.DEFAULT_PAGE_SIZE : limite)
-                .map(TransferDto.Page::fromDomain);
+                        sourceAccount,
+                        TransferDTO.parseId(cursor),
+                        limit == null ? PaginationConstants.DEFAULT_PAGE_SIZE : limit)
+                .map(TransferDTO.Page::fromDomain);
     }
 
     private static ResponseEntity<?> toResponse(TransferResult result) {
@@ -69,6 +69,6 @@ public class TransferController {
             return ResponseEntity.unprocessableEntity().body(ErrorResponse.rejected(transfer.getRejectionReason()));
         }
         return ResponseEntity.status(result.replayed() ? HttpStatus.OK : HttpStatus.CREATED)
-                .body(TransferDto.Response.fromDomain(transfer));
+                .body(TransferDTO.Response.fromDomain(transfer));
     }
 }

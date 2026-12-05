@@ -1,29 +1,51 @@
 package com.iasaltamar.adapters.entrypoint.http;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.iasaltamar.core.domain.model.RejectionReason;
 
 import java.util.List;
 
-public record ErrorResponse(String codigo, String mensaje, List<Campo> campos) {
+public record ErrorResponse(
+        @JsonProperty("codigo") String code,
+        @JsonProperty("mensaje") String message,
+        @JsonProperty("campos") List<InvalidField> fields
+) {
 
-    public record Campo(String campo, String mensaje) {
+    public record InvalidField(
+            @JsonProperty("campo") String field,
+            @JsonProperty("mensaje") String message
+    ) {
     }
 
-    public static ErrorResponse of(String codigo, String mensaje) {
-        return new ErrorResponse(codigo, mensaje, List.of());
+    public static ErrorResponse of(String code, String message) {
+        return new ErrorResponse(code, message, List.of());
     }
 
-    public static ErrorResponse invalidData(List<Campo> campos) {
-        return new ErrorResponse("DATOS_INVALIDOS", "La solicitud tiene datos inválidos", campos);
+    public static ErrorResponse invalidData(List<InvalidField> fields) {
+        return new ErrorResponse("DATOS_INVALIDOS", "The request has invalid data", fields);
     }
 
     public static ErrorResponse rejected(RejectionReason reason) {
+        return of(codeOf(reason), messageOf(reason));
+    }
+
+    public static String codeOf(RejectionReason reason) {
         return switch (reason) {
-            case SAME_ACCOUNT -> of("MISMA_CUENTA", "La cuenta de destino debe ser diferente a la de origen");
-            case SOURCE_ACCOUNT_UNAVAILABLE -> of("CUENTA_ORIGEN_NO_DISPONIBLE", "La cuenta de origen no está disponible");
-            case DESTINATION_ACCOUNT_UNAVAILABLE -> of("CUENTA_DESTINO_NO_DISPONIBLE", "La cuenta de destino no está disponible");
-            case INSUFFICIENT_BALANCE -> of("SALDO_INSUFICIENTE", "El saldo de la cuenta de origen no es suficiente");
-            case DAILY_LIMIT_EXCEEDED -> of("LIMITE_DIARIO_EXCEDIDO", "La transferencia supera el límite diario de COP 5.000.000");
+            case SAME_ACCOUNT -> "MISMA_CUENTA";
+            case SOURCE_ACCOUNT_UNAVAILABLE -> "CUENTA_ORIGEN_NO_DISPONIBLE";
+            case DESTINATION_ACCOUNT_UNAVAILABLE -> "CUENTA_DESTINO_NO_DISPONIBLE";
+            case INSUFFICIENT_BALANCE -> "SALDO_INSUFICIENTE";
+            case DAILY_LIMIT_EXCEEDED -> "LIMITE_DIARIO_EXCEDIDO";
+        };
+    }
+
+    private static String messageOf(RejectionReason reason) {
+        return switch (reason) {
+            case SAME_ACCOUNT -> "Source and destination accounts must be different";
+            case SOURCE_ACCOUNT_UNAVAILABLE -> "Source account is not available";
+            case DESTINATION_ACCOUNT_UNAVAILABLE -> "Destination account is not available";
+            case INSUFFICIENT_BALANCE -> "Source account balance is not enough";
+            case DAILY_LIMIT_EXCEEDED -> "Transfer exceeds the daily limit of COP 5,000,000";
         };
     }
 }
