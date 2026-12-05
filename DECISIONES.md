@@ -6,6 +6,9 @@ Inicio: 2026-12-04 21:37 (UTC−5) · Fin de la Parte 1: <pendiente> · Fin: <pe
 |---|---|---|---|
 | S-01 | El código va en inglés; el contrato de la API conserva los nombres en español del enunciado (`/v1/transferencias`, `cuentaOrigen`, `SALDO_INSUFICIENTE`...). | El contrato se debe cumplir al pie de la letra y la convención del equipo es código en inglés. | Solo cambian los DTO. |
 | S-02 | Puertos locales: PostgreSQL 5434, API 8081, web 4201. | Los puertos por defecto (5432, 8080, 4200) suelen estar ocupados en un equipo de desarrollo. | Se cambian en `docker-compose.yml`, `application.yml` y `environment.ts`. |
+| S-03 | Las transferencias históricas de 4.1 se cargan tal cual, sin revalidarlas. | En hora de Colombia, C-1001 aplicó 5,1M el 1 de diciembre (T-0003 es 2026-12-02T01:30Z, o sea 20:30 del 1 de diciembre en Colombia), más que el límite de 5M; en UTC ese día suma 4,3M, así que el sistema anterior probablemente calculaba el día en UTC. El histórico es un hecho y la regla aplica a transferencias nuevas. | T-0003 se marcaría para revisión; la regla no cambia. |
+| S-04 | Los saldos de 4.1 son los saldos actuales y no se recalculan desde el histórico. | La tabla los entrega como el estado de las cuentas. | Un proceso de conciliación recalcularía los saldos. |
+| S-05 | Las 400.000 transferencias sintéticas son del cliente E-9001, aplicadas, repartidas entre las demás cuentas activas, terminan antes del día actual y no modifican saldos. | Son histórico para medir rendimiento; tocar saldos o el límite de hoy alteraría las pruebas funcionales. | Se ajusta `generate-transfers.sql`. |
 
 ## Decisiones
 
@@ -53,6 +56,69 @@ Inicio: 2026-12-04 21:37 (UTC−5) · Fin de la Parte 1: <pendiente> · Fin: <pe
 - **Por qué:** Es la estructura actual de Angular y la que ya usa el equipo.
 - **Consecuencias y trade-offs:** En desarrollo el navegador llama a la API en otro puerto, por eso la API habilita CORS solo para `http://localhost:4201`; en el contenedor nginx sirve web y API en el mismo origen.
 - **Dónde se ve:** `IasAltamarFront`, `CorsConfig`, `nginx.conf`.
+
+### D-06 Modelo de dominio separado de la entidad de persistencia
+- **Tema:** diseño
+- **Contexto:** El enunciado pide dos entidades, Cuenta y Transferencia, y el núcleo no debe depender de Spring.
+- **Alternativas consideradas:** (a) Una sola clase anotada con `@Table` usada en todas las capas: menos código, pero el dominio queda atado a Spring Data. (b) Modelo de dominio (`Account`, `Transfer`) y entidad de persistencia (`AccountEntity`, `TransferEntity`) con `fromDomain` y `toDomain`, como IASBank.
+- **Decisión:** (b).
+- **Por qué:** El dominio se prueba sin base de datos y la persistencia puede cambiar sin tocar las reglas.
+- **Consecuencias y trade-offs:** Un mapeo por entidad.
+- **Dónde se ve:** `core/domain/model`, `adapters/repository/account`, `adapters/repository/transfer`.
+
+### D-07 Dinero como entero en pesos y fechas en UTC
+- **Tema:** datos
+- **Contexto:** El contrato define `monto` como entero en pesos y exige fechas ISO-8601 en UTC.
+- **Alternativas consideradas:** (a) `BigDecimal` / `NUMERIC`: admite centavos que el contrato no usa. (b) `long` / `BIGINT` para dinero e `Instant` / `TIMESTAMPTZ` para fechas.
+- **Decisión:** (b).
+- **Por qué:** Enteros exactos sin redondeo, y un instante en UTC que se serializa como `2026-12-03T15:04:05Z`.
+- **Consecuencias y trade-offs:** Admitir centavos en el futuro requeriría migrar las columnas de dinero.
+- **Dónde se ve:** `schema.sql`, `Account`, `Transfer`.
+
+### D-08 Id numérico en base de datos, formato `T-0001` en la API
+- **Tema:** datos
+- **Contexto:** Los ids del enunciado tienen formato `T-0001` y habrá más de 400.000 transferencias.
+- **Alternativas consideradas:** (a) Guardar el texto `T-0001` generado con `LPAD`: `LPAD(n, 4)` trunca los números de más de 4 dígitos y generaría ids repetidos. (b) UUID: rompe el formato del contrato. (c) Columna `BIGINT` autoincremental y formato `T-%04d` al responder.
+- **Decisión:** (c).
+- **Por qué:** La base genera el id de forma segura y el formato es solo presentación; `%04d` nunca trunca.
+- **Consecuencias y trade-offs:** La API convierte el id en ambos sentidos.
+- **Dónde se ve:** `schema.sql`, `data.sql`.
+
+### D-09 La clave de idempotencia se guarda en la transferencia
+- **Tema:** patrón
+- **Contexto:** A 37 clientes se les aplicó una transferencia dos veces tras un corte de red; el cliente reintenta con la misma `Idempotency-Key`.
+- **Alternativas consideradas:** (a) Una tabla aparte de idempotencia: una tabla y una escritura más por transferencia. (b) Caché con expiración (Redis): no es transaccional con el movimiento de dinero. (c) Columna `idempotency_key` en `transfers` con restricción `UNIQUE (client_id, idempotency_key)`.
+- **Decisión:** (c). Las transferencias rechazadas también se guardan, con su motivo, para responder igual ante un reintento.
+- **Por qué:** La clave y el movimiento de dinero se guardan en la misma transacción, y la base de datos impide un duplicado aunque falle el código.
+- **Consecuencias y trade-offs:** La clave se conserva mientras exista la transferencia (más de las 24 h exigidas).
+- **Dónde se ve:** `schema.sql`.
+
+### D-10 Esquema y datos semilla con `schema.sql` y `data.sql`
+- **Tema:** datos
+- **Contexto:** Los datos de 4.1 deben quedar cargados al iniciar la aplicación.
+- **Alternativas consideradas:** (a) Flyway: migraciones versionadas, pero agrega JDBC y más configuración a un servicio reactivo. (b) `ConnectionFactoryInitializer` con `schema.sql` y `data.sql`, como IASBank.
+- **Decisión:** (b), con scripts idempotentes (`CREATE TABLE IF NOT EXISTS`, `ON CONFLICT DO NOTHING`).
+- **Por qué:** Es lo más simple para este corte y reiniciar la aplicación no duplica ni borra datos.
+- **Consecuencias y trade-offs:** En producción se migraría a Flyway para versionar cambios de esquema.
+- **Dónde se ve:** `DatabaseConfig`, `schema.sql`, `data.sql`.
+
+### D-11 Índices para el histórico y el límite diario
+- **Tema:** rendimiento
+- **Contexto:** El incidente del 30 de noviembre leyó 383.114 filas en una sola consulta.
+- **Alternativas consideradas:** (a) Índice solo por cuenta de origen: igual ordena todas las filas de la cuenta. (b) `(source_account, created_at DESC, id DESC)` para leer el histórico por páginas y `(client_id, status, created_at)` para sumar lo aplicado en el día.
+- **Decisión:** (b).
+- **Por qué:** Con 400.000 transferencias, la primera página de 8800004417 se resuelve con `Index Only Scan` en 0,2 ms.
+- **Consecuencias y trade-offs:** Inserciones un poco más lentas.
+- **Dónde se ve:** `schema.sql`.
+
+### D-12 Volumen sintético con un script SQL
+- **Tema:** rendimiento
+- **Contexto:** Se necesitan 400.000 transferencias de 8800004417 en 13 meses para medir rendimiento.
+- **Alternativas consideradas:** (a) Llamar la API 400.000 veces: lento y bloqueado por el límite diario. (b) Un programa en Java: más código que mantener. (c) Un `INSERT ... SELECT` con `generate_series`.
+- **Decisión:** (c): una transferencia cada 85 segundos durante unos 13 meses, con valores calculados a partir del número de fila.
+- **Por qué:** Carga los datos en ~8 s, siempre produce los mismos datos y se puede ejecutar varias veces (borra antes las filas sintéticas).
+- **Consecuencias y trade-offs:** No pasa por las reglas de negocio, lo cual es intencional para datos históricos.
+- **Dónde se ve:** `IasAltamarBack/scripts/generate-transfers.sql`.
 
 ## Lo que dejé fuera y por qué
 
