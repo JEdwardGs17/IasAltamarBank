@@ -39,10 +39,9 @@ docker compose exec -T postgres psql -U altamar -d ias_altamar < IasAltamarBack/
 ## Pruebas
 
 ```bash
-cd IasAltamarBack && ./gradlew test
+cd IasAltamarBack && ./gradlew test   # API: unitarias e integración con PostgreSQL real (requiere Docker)
+cd IasAltamarFront && npm test        # Web: componentes, interceptores y accesibilidad con axe-core
 ```
-
-Las pruebas de integración usan PostgreSQL real con Testcontainers (requiere Docker).
 
 ## Medición de rendimiento
 
@@ -116,6 +115,15 @@ Encabezado: `X-Cliente-Id`.
 | 400 | `DATOS_INVALIDOS` | `sourceAccount`, `limit` o `cursor` inválidos |
 | 401 | `NO_AUTENTICADO` | Falta `X-Cliente-Id` |
 | 403 | `CUENTA_NO_AUTORIZADA` | La cuenta no es del cliente (o no existe) |
+
+## Pantalla «Transferir»
+
+http://localhost:4201 trabaja con la sesión simulada del cliente `C-1001` y sus cuentas 4570018821 (Nómina) y 4570026134 (Gastos).
+
+- Arriba, el formulario: cuenta de origen, cuenta de destino, monto y descripción, validados con las mismas reglas del servidor.
+- Al confirmar se muestra el comprobante; los errores aparecen junto a su campo o como mensaje general.
+- Abajo, las transferencias de la cuenta de origen seleccionada, con «Cargar más».
+- Si no hay respuesta en 8 segundos o la API responde 503, la pantalla reintenta hasta 2 veces con la misma `Idempotency-Key`.
 
 ## Desarrollo local
 

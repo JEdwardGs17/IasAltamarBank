@@ -15,6 +15,8 @@ Inicio: 2026-12-04 21:37 (UTC−5) · Fin de la Parte 1: 2026-12-04 23:16 (UTC�
 | S-09 | Las transferencias entre cuentas propias cuentan para el límite diario. | El glosario suma "las transferencias aplicadas desde todas sus cuentas", sin excepciones. | Se excluirían en `sumAppliedAmount`. |
 | S-10 | El GET devuelve solo las transferencias enviadas desde la cuenta (`cuentaOrigen`), incluidas las rechazadas con su motivo. | El parámetro se llama `cuentaOrigen` y el histórico de la semilla incluye una rechazada. | Se agregaría un parámetro para incluir las recibidas. |
 | S-11 | Un cursor que no existe devuelve una página vacía. | El cursor solo lo genera la API; un valor inventado no debe revelar nada. | Se respondería 400. |
+| S-12 | El cliente web también reintenta cuando la conexión se corta sin respuesta (estado 0), además del timeout de 8 s y del 503. | En un celular con red inestable, un corte de conexión es el caso más común de "no recibir respuesta"; reintentar es seguro porque se reenvía la misma `Idempotency-Key`. | Se quita el estado 0 de `isRetryable`. |
+| S-13 | La pantalla muestra sus propios textos en español según el `code` del error; el `message` de la API (en inglés) es para quien integra. | Los textos para el cliente final pertenecen a la interfaz, no al contrato técnico. | Se usaría el `message` de la API directamente. |
 
 ## Decisiones
 
@@ -233,6 +235,86 @@ Inicio: 2026-12-04 21:37 (UTC−5) · Fin de la Parte 1: 2026-12-04 23:16 (UTC�
 - **Por qué:** El resultado queda verificable con un comando. Medido: GET p95 45,78 ms y POST p95 145,56 ms, 99.077 solicitudes sin errores.
 - **Consecuencias y trade-offs:** La medición se hizo en un equipo de desarrollo con todo en Docker; en producción se repetiría con datos y red reales. Los POST de un mismo cliente esperan su turno por el bloqueo (D-15), por eso el POST es más lento que el GET.
 - **Dónde se ve:** `IasAltamarBack/perf/transfers-load.js`.
+
+### D-25 Sesión simulada en el cliente
+- **Tema:** diseño
+- **Contexto:** La pantalla trabaja con el cliente C-1001 y sus cuentas propias; el enunciado no pide endpoints adicionales.
+- **Alternativas consideradas:** (a) Un endpoint de sesión o de cuentas: es un endpoint más que el enunciado no pide. (b) Un `SessionService` con el cliente y sus dos cuentas, del que leen el interceptor, el formulario y el enmascaramiento.
+- **Decisión:** (b).
+- **Por qué:** Un solo lugar define la sesión; cambiarla por una autenticación real solo afecta ese servicio.
+- **Consecuencias y trade-offs:** Los saldos no se muestran porque no hay endpoint que los entregue.
+- **Dónde se ve:** `core/services/session.service.ts`.
+
+### D-26 Interceptores HTTP para el cliente autenticado y los reintentos
+- **Tema:** patrón
+- **Contexto:** Todas las llamadas llevan `X-Cliente-Id`, y el cliente debe reintentar hasta 2 veces si no recibe respuesta en 8 s o recibe 503.
+- **Alternativas consideradas:** (a) Agregar el encabezado y el reintento en cada método del servicio: se repite y es fácil de olvidar. (b) Dos interceptores funcionales: uno agrega `X-Cliente-Id` y otro aplica `timeout(8000)` y `retry` con 2 intentos y espera creciente (1 s y 2 s).
+- **Decisión:** (b). El reintento reenvía la misma petición, así que la `Idempotency-Key` no cambia; los errores de negocio (4xx) no se reintentan.
+- **Por qué:** Cada interceptor tiene una sola responsabilidad y aplica a todas las llamadas sin tocar el servicio.
+- **Consecuencias y trade-offs:** En el peor caso el cliente espera unos 27 s antes de ver el error (3 intentos de 8 s más las esperas).
+- **Dónde se ve:** `core/interceptors/client-id.interceptor.ts`, `core/interceptors/retry.interceptor.ts`.
+
+### D-27 Una clave de idempotencia por intención de transferencia
+- **Tema:** patrón
+- **Contexto:** Si después de los reintentos no hay respuesta, el cliente puede volver a confirmar; esa segunda confirmación no puede aplicar la transferencia dos veces.
+- **Alternativas consideradas:** (a) Una clave nueva en cada clic: un reenvío tras un corte duplicaría la transferencia. (b) Generar la clave (`crypto.randomUUID()`) al confirmar y conservarla en memoria mientras la intención siga sin respuesta y los datos no cambien.
+- **Decisión:** (b). Se descarta la clave cuando llega cualquier respuesta del servidor o cuando el cliente cambia los datos.
+- **Por qué:** Reenviar la misma intención devuelve el resultado original (200) en lugar de crear otra transferencia.
+- **Consecuencias y trade-offs:** La clave no sobrevive a recargar la página, porque no se usa almacenamiento del navegador.
+- **Dónde se ve:** `TransferPageComponent.idempotencyKeyFor`.
+
+### D-28 Validación del cliente coherente con el servidor
+- **Tema:** diseño
+- **Contexto:** Las mismas reglas deben aplicarse en ambas capas.
+- **Alternativas consideradas:** (a) Validar solo en el servidor: el cliente se entera tarde de errores evidentes. (b) Las mismas reglas en el formulario reactivo: cuenta de destino de 10 dígitos, monto entero de 1.000 a 3.000.000, descripción de máximo 60 caracteres sin caracteres de control y cuentas distintas.
+- **Decisión:** (b). Si el servidor igual rechaza un campo, su error se muestra junto a ese campo; los demás errores (403, 409, 422) se muestran como mensaje general.
+- **Por qué:** El cliente corrige antes de enviar, y el servidor sigue siendo la fuente de verdad.
+- **Consecuencias y trade-offs:** Un cambio de regla debe hacerse en las dos capas; las constantes del cliente están juntas en `transfer.validators.ts`.
+- **Dónde se ve:** `transfer.validators.ts`, `TransferFormComponent`.
+
+### D-29 Protección de datos sensibles en la interfaz
+- **Tema:** seguridad
+- **Contexto:** El número completo de una cuenta de tercero no puede mostrarse y ningún dato de transferencias puede quedar en el navegador.
+- **Alternativas consideradas:** (a) Confiar solo en el enmascaramiento del servidor. (b) Además, un pipe `maskedAccount` que muestra completas solo las cuentas de la sesión, y no usar `localStorage` ni `sessionStorage`.
+- **Decisión:** (b). El campo de destino usa `autocomplete="off"` y se limpia después de una transferencia exitosa; el estado vive en signals en memoria.
+- **Por qué:** Defensa en profundidad: si la API cambiara, la pantalla seguiría sin mostrar números de terceros.
+- **Consecuencias y trade-offs:** Al recargar la página se pierde el comprobante, lo cual es aceptable porque queda en el historial.
+- **Dónde se ve:** `shared/pipes/masked-account.pipe.ts`.
+
+### D-30 Accesibilidad WCAG 2.2 AA
+- **Tema:** diseño
+- **Contexto:** La pantalla debe cumplir WCAG 2.2 AA en Chrome, Edge y Firefox.
+- **Alternativas consideradas:** (a) Una librería de componentes: agrega peso y su propio estilo. (b) HTML semántico con estilos propios.
+- **Decisión:** (b):
+  - `label` en cada campo, más `aria-invalid` y `aria-describedby` con la ayuda y el error.
+  - Al enviar un formulario inválido, el foco va al primer campo con error; al confirmar, el foco pasa al título del comprobante.
+  - Mensajes generales en una región `role="alert"`.
+  - Enlace para saltar al contenido.
+  - Tabla con `caption` y encabezados `scope="col"`; los estados se indican con texto y no solo con color.
+  - Contraste AA y foco siempre visible.
+  - Botones y campos de al menos 44 px (criterio 2.5.8).
+  - `lang="es"`.
+- **Por qué:** Cubre los criterios que más afectan a un formulario de pago sin depender de terceros.
+- **Consecuencias y trade-offs:** El contraste no se puede calcular en las pruebas con jsdom; se revisa en el navegador.
+- **Dónde se ve:** `TransferFormComponent`, `TransferReceiptComponent`, `TransferHistoryComponent`, `styles.scss`.
+
+### D-31 Componente contenedor y componentes de presentación
+- **Tema:** diseño
+- **Contexto:** Una sola pantalla con formulario, comprobante e historial.
+- **Alternativas consideradas:** (a) Un único componente con todo: difícil de probar y de extender. (b) Una página que maneja el estado con signals y llama al servicio, y tres componentes que solo reciben datos (`input()`) y emiten eventos (`output()`).
+- **Decisión:** (b).
+- **Por qué:** Cada componente tiene una responsabilidad y se prueba por separado.
+- **Consecuencias y trade-offs:** Unos archivos más.
+- **Dónde se ve:** `features/transfers`.
+
+### D-32 Pruebas del cliente con Vitest y axe-core
+- **Tema:** pruebas
+- **Contexto:** Se piden pruebas del cliente y una revisión automática de accesibilidad.
+- **Alternativas consideradas:** (a) Solo pruebas de extremo a extremo: lentas y requieren todo el corte levantado. (b) Pruebas de componentes con Vitest (el ejecutor de Angular 21) y `axe-core` sobre la pantalla renderizada.
+- **Decisión:** (b): 24 pruebas de interceptores, servicio, validadores, enmascaramiento, formulario y página; axe revisa la pantalla inicial, con comprobante, con rechazo y con errores por campo.
+- **Por qué:** Corren en segundos con `npm test` y prueban los casos críticos: reintentos con la misma clave, errores por campo y foco.
+- **Consecuencias y trade-offs:** jsdom no calcula contrastes; esa regla de axe se revisa en el navegador.
+- **Dónde se ve:** archivos `*.spec.ts` de `IasAltamarFront`.
 
 ## Lo que dejé fuera y por qué
 
