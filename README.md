@@ -7,9 +7,39 @@ Corte vertical del módulo **«Transferir a cuentas Altamar»** de Banco Altamar
 | `IasAltamarBack` | API: Java 17, Spring Boot 3.5, WebFlux, R2DBC, PostgreSQL 16, Gradle |
 | `IasAltamarFront` | Web: Angular 21, TypeScript, Vitest |
 
+## Levantar todo con un solo comando
+
+Con Docker instalado, desde la raíz del repositorio:
+
+```bash
+docker compose up --build -d
+```
+
+Ese único comando construye y levanta los tres servicios del corte:
+
+| Servicio | Qué es | URL |
+|---|---|---|
+| `frontend` | Pantalla «Transferir» (Angular servido por nginx) | http://localhost:4201 |
+| `backend` | API (Spring Boot WebFlux) | http://localhost:8081/v1/transferencias |
+| `postgres` | Base de datos PostgreSQL 16 | `localhost:5434` (base `ias_altamar`, usuario y contraseña `altamar`) |
+
+- Al arrancar, la API crea las tablas y carga los datos del enunciado: 7 cuentas y 6 transferencias.
+- La primera vez tarda unos minutos porque descarga las imágenes y compila la API y la web; después tarda segundos.
+- La API espera a que la base de datos esté lista antes de iniciar.
+
+Para comprobar que quedó arriba:
+
+```bash
+docker compose ps                     # los tres servicios en estado "Up" (postgres "healthy")
+```
+
+Y abrir http://localhost:4201: debe mostrar el formulario y las transferencias de la cuenta Nómina del cliente `C-1001`.
+
+Para detener: `docker compose down`. Con `docker compose down -v` también se borran los datos.
+
 ## Requisitos
 
-- **Docker** con Docker Compose (suficiente para levantar todo y para las pruebas de la API).
+- **Docker** con Docker Compose: es lo único necesario para levantar el corte y para correr las pruebas de la API.
 - Para desarrollar sin contenedores: **JDK 17+** y **Node.js 20.19+**. No hace falta instalar Gradle: el proyecto trae su wrapper.
 - Opcional, para medir rendimiento: **k6**.
 
@@ -19,27 +49,10 @@ Corte vertical del módulo **«Transferir a cuentas Altamar»** de Banco Altamar
 git clone https://github.com/JEdwardGs17/IasAltamarBank.git
 cd IasAltamarBank
 git checkout develop
-```
-
-## Ejecución
-
-### Todo con un solo comando
-
-```bash
 docker compose up --build -d
 ```
 
-| Servicio | URL |
-|---|---|
-| Web | http://localhost:4201 |
-| API | http://localhost:8081/v1/transferencias |
-| PostgreSQL | `localhost:5434` (base `ias_altamar`, usuario y contraseña `altamar`) |
-
-Al iniciar, la API crea las tablas y carga los datos del enunciado (7 cuentas y 6 transferencias).
-
-Para detener: `docker compose down`. Con `docker compose down -v` también se borran los datos.
-
-### En modo desarrollo
+## Modo desarrollo
 
 ```bash
 docker compose up -d postgres                 # solo la base de datos
