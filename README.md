@@ -47,14 +47,14 @@ Las pruebas de integración usan PostgreSQL real con Testcontainers (requiere Do
 ## API
 
 Todas las llamadas requieren el encabezado `X-Cliente-Id`. Formato de error:
-`{"codigo":"...","mensaje":"...","campos":[{"campo":"...","mensaje":"..."}]}`.
+`{"code":"...","message":"...","fields":[{"field":"...","message":"..."}]}`.
 
 ### `POST /v1/transferencias`
 
 Encabezados: `X-Cliente-Id` e `Idempotency-Key` (UUID, uno por intención de transferencia).
 
 ```json
-{"cuentaOrigen":"4570018821","cuentaDestino":"4570033307","monto":250000,"descripcion":"Arriendo diciembre"}
+{"sourceAccount":"4570018821","destinationAccount":"4570033307","amount":250000,"description":"Arriendo diciembre"}
 ```
 
 | Estado | Código | Cuándo |
@@ -69,34 +69,34 @@ Encabezados: `X-Cliente-Id` e `Idempotency-Key` (UUID, uno por intención de tra
 
 ### `GET /v1/transferencias`
 
-Transferencias enviadas desde una cuenta del cliente, de la más reciente a la más antigua (por `creadaEn`), paginadas con cursor.
+Transferencias enviadas desde una cuenta del cliente, de la más reciente a la más antigua (por `createdAt`), paginadas con cursor.
 
 Encabezado: `X-Cliente-Id`.
 
 | Parámetro | Obligatorio | Descripción |
 |---|---|---|
-| `cuentaOrigen` | Sí | Cuenta del cliente, 10 dígitos |
-| `limite` | No | Transferencias por página, de 1 a 100 (por defecto 20) |
-| `cursor` | No | Valor de `siguienteCursor` de la página anterior; sin él se obtiene la primera página |
+| `sourceAccount` | Sí | Cuenta del cliente, 10 dígitos |
+| `limit` | No | Transferencias por página, de 1 a 100 (por defecto 20) |
+| `cursor` | No | Valor de `nextCursor` de la página anterior; sin él se obtiene la primera página |
 
 ```json
 {
   "items": [
-    {"id":"T-0004","estado":"RECHAZADA","motivo":"CUENTA_DESTINO_NO_DISPONIBLE","cuentaOrigen":"4570018821",
-     "cuentaDestino":"XXXXXX1952","monto":300000,"descripcion":null,"creadaEn":"2026-12-02T02:10:00Z"},
-    {"id":"T-0003","estado":"APLICADA","motivo":null,"cuentaOrigen":"4570018821",
-     "cuentaDestino":"4570026134","monto":800000,"descripcion":null,"creadaEn":"2026-12-02T01:30:00Z"}
+    {"id":"T-0004","status":"RECHAZADA","rejectionReason":"CUENTA_DESTINO_NO_DISPONIBLE","sourceAccount":"4570018821",
+     "destinationAccount":"XXXXXX1952","amount":300000,"description":null,"createdAt":"2026-12-02T02:10:00Z"},
+    {"id":"T-0003","status":"APLICADA","rejectionReason":null,"sourceAccount":"4570018821",
+     "destinationAccount":"4570026134","amount":800000,"description":null,"createdAt":"2026-12-02T01:30:00Z"}
   ],
-  "siguienteCursor": "T-0003"
+  "nextCursor": "T-0003"
 }
 ```
 
-`siguienteCursor` es `null` en la última página. Las cuentas de destino de terceros vienen enmascaradas.
+`nextCursor` es `null` en la última página. Las cuentas de destino de terceros vienen enmascaradas.
 
 | Estado | Código | Cuándo |
 |---|---|---|
 | 200 | — | Página de transferencias |
-| 400 | `DATOS_INVALIDOS` | `cuentaOrigen`, `limite` o `cursor` inválidos |
+| 400 | `DATOS_INVALIDOS` | `sourceAccount`, `limit` o `cursor` inválidos |
 | 401 | `NO_AUTENTICADO` | Falta `X-Cliente-Id` |
 | 403 | `CUENTA_NO_AUTORIZADA` | La cuenta no es del cliente (o no existe) |
 

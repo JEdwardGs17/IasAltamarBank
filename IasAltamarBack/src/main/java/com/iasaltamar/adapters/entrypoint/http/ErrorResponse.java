@@ -1,20 +1,12 @@
 package com.iasaltamar.adapters.entrypoint.http;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
 import com.iasaltamar.core.domain.model.RejectionReason;
 
 import java.util.List;
 
-public record ErrorResponse(
-        @JsonProperty("codigo") String code,
-        @JsonProperty("mensaje") String message,
-        @JsonProperty("campos") List<InvalidField> fields
-) {
+public record ErrorResponse(String code, String message, List<InvalidField> fields) {
 
-    public record InvalidField(
-            @JsonProperty("campo") String field,
-            @JsonProperty("mensaje") String message
-    ) {
+    public record InvalidField(String field, String message) {
     }
 
     public static ErrorResponse of(String code, String message) {
@@ -25,11 +17,11 @@ public record ErrorResponse(
         return new ErrorResponse("DATOS_INVALIDOS", "The request has invalid data", fields);
     }
 
-    public static ErrorResponse rejected(RejectionReason reason) {
-        return of(codeOf(reason), messageOf(reason));
+    public static ErrorResponse fromRejection(RejectionReason reason) {
+        return of(rejectionCode(reason), rejectionMessage(reason));
     }
 
-    public static String codeOf(RejectionReason reason) {
+    public static String rejectionCode(RejectionReason reason) {
         return switch (reason) {
             case SAME_ACCOUNT -> "MISMA_CUENTA";
             case SOURCE_ACCOUNT_UNAVAILABLE -> "CUENTA_ORIGEN_NO_DISPONIBLE";
@@ -39,7 +31,7 @@ public record ErrorResponse(
         };
     }
 
-    private static String messageOf(RejectionReason reason) {
+    private static String rejectionMessage(RejectionReason reason) {
         return switch (reason) {
             case SAME_ACCOUNT -> "Source and destination accounts must be different";
             case SOURCE_ACCOUNT_UNAVAILABLE -> "Source account is not available";

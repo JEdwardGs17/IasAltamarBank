@@ -89,8 +89,8 @@ class TransferIntegrationTest {
             post("C-1001", UUID.randomUUID(), body("4570018821", "4570033307", 250000))
                     .expectStatus().isCreated()
                     .expectBody().json("""
-                            {"id":"T-0007","estado":"APLICADA","cuentaOrigen":"4570018821",
-                             "cuentaDestino":"XXXXXX3307","monto":250000,"creadaEn":"2026-12-03T15:04:05Z"}
+                            {"id":"T-0007","status":"APLICADA","sourceAccount":"4570018821",
+                             "destinationAccount":"XXXXXX3307","amount":250000,"createdAt":"2026-12-03T15:04:05Z"}
                             """, true);
 
             assertThat(balance("4570018821")).isEqualTo(7_000_000);
@@ -101,7 +101,7 @@ class TransferIntegrationTest {
         void showsTheClientsOwnDestinationInFull() {
             post("C-1001", UUID.randomUUID(), body("4570018821", "4570026134", 100000))
                     .expectStatus().isCreated()
-                    .expectBody().jsonPath("$.cuentaDestino").isEqualTo("4570026134");
+                    .expectBody().jsonPath("$.destinationAccount").isEqualTo("4570026134");
         }
     }
 
@@ -129,7 +129,7 @@ class TransferIntegrationTest {
 
             post("C-1001", key, body("4570018821", "4570033307", 260000))
                     .expectStatus().isEqualTo(409)
-                    .expectBody().jsonPath("$.codigo").isEqualTo("IDEMPOTENCIA_CONFLICTO");
+                    .expectBody().jsonPath("$.code").isEqualTo("IDEMPOTENCIA_CONFLICTO");
         }
 
         @Test
@@ -139,7 +139,7 @@ class TransferIntegrationTest {
 
             post("C-1001", key, body).expectStatus().isEqualTo(422);
             post("C-1001", key, body).expectStatus().isEqualTo(422)
-                    .expectBody().jsonPath("$.codigo").isEqualTo("SALDO_INSUFICIENTE");
+                    .expectBody().jsonPath("$.code").isEqualTo("SALDO_INSUFICIENTE");
             assertThat(countTransfersWithKey(key)).isEqualTo(1);
         }
 
@@ -170,7 +170,7 @@ class TransferIntegrationTest {
 
             post("C-1001", UUID.randomUUID(), body(source, destination, amount))
                     .expectStatus().isEqualTo(422)
-                    .expectBody().json("{\"codigo\":\"%s\",\"campos\":[]}".formatted(code));
+                    .expectBody().json("{\"code\":\"%s\",\"fields\":[]}".formatted(code));
 
             assertThat(balance(source)).isEqualTo(sourceBalance);
         }
@@ -179,7 +179,7 @@ class TransferIntegrationTest {
         void blockedSourceAccountIsUnavailable() {
             post("C-3003", UUID.randomUUID(), body("4570041952", "4570033307", 1000))
                     .expectStatus().isEqualTo(422)
-                    .expectBody().jsonPath("$.codigo").isEqualTo("CUENTA_ORIGEN_NO_DISPONIBLE");
+                    .expectBody().jsonPath("$.code").isEqualTo("CUENTA_ORIGEN_NO_DISPONIBLE");
         }
 
         @Test
@@ -190,7 +190,7 @@ class TransferIntegrationTest {
 
             post("C-1001", UUID.randomUUID(), body("4570018821", "4570033307", 1000))
                     .expectStatus().isEqualTo(422)
-                    .expectBody().jsonPath("$.codigo").isEqualTo("LIMITE_DIARIO_EXCEDIDO");
+                    .expectBody().jsonPath("$.code").isEqualTo("LIMITE_DIARIO_EXCEDIDO");
         }
 
         @Test
@@ -209,16 +209,16 @@ class TransferIntegrationTest {
 
         @Test
         void listsNewestFirstWithThirdPartyAccountsMasked() {
-            get("C-1001", "cuentaOrigen=4570018821")
+            get("C-1001", "sourceAccount=4570018821")
                     .expectStatus().isOk()
                     .expectBody().json("""
                             {"items":[
-                              {"id":"T-0004","estado":"RECHAZADA","motivo":"CUENTA_DESTINO_NO_DISPONIBLE",
-                               "cuentaOrigen":"4570018821","cuentaDestino":"XXXXXX1952","monto":300000,
-                               "creadaEn":"2026-12-02T02:10:00Z"},
-                              {"id":"T-0003","estado":"APLICADA","cuentaDestino":"4570026134","monto":800000},
-                              {"id":"T-0001","estado":"APLICADA","cuentaDestino":"XXXXXX3307","monto":2500000}
-                            ],"siguienteCursor":null}
+                              {"id":"T-0004","status":"RECHAZADA","rejectionReason":"CUENTA_DESTINO_NO_DISPONIBLE",
+                               "sourceAccount":"4570018821","destinationAccount":"XXXXXX1952","amount":300000,
+                               "createdAt":"2026-12-02T02:10:00Z"},
+                              {"id":"T-0003","status":"APLICADA","destinationAccount":"4570026134","amount":800000},
+                              {"id":"T-0001","status":"APLICADA","destinationAccount":"XXXXXX3307","amount":2500000}
+                            ],"nextCursor":null}
                             """);
         }
 
@@ -229,48 +229,48 @@ class TransferIntegrationTest {
                     VALUES (100, 'C-1001', '4570018821', '4570033307', 1000, 'APPLIED', '2026-11-30T12:00:00Z')
                     """).then().block();
 
-            get("C-1001", "cuentaOrigen=4570018821")
+            get("C-1001", "sourceAccount=4570018821")
                     .expectStatus().isOk()
                     .expectBody().jsonPath("$.items[*].id").isEqualTo(List.of("T-0004", "T-0003", "T-0001", "T-0100"));
         }
 
         @Test
         void paginatesWithTheCursor() {
-            get("C-1001", "cuentaOrigen=4570018821&limite=2")
+            get("C-1001", "sourceAccount=4570018821&limit=2")
                     .expectStatus().isOk()
                     .expectBody()
                     .jsonPath("$.items[*].id").isEqualTo(List.of("T-0004", "T-0003"))
-                    .jsonPath("$.siguienteCursor").isEqualTo("T-0003");
+                    .jsonPath("$.nextCursor").isEqualTo("T-0003");
 
-            get("C-1001", "cuentaOrigen=4570018821&limite=2&cursor=T-0003")
+            get("C-1001", "sourceAccount=4570018821&limit=2&cursor=T-0003")
                     .expectStatus().isOk()
                     .expectBody()
                     .jsonPath("$.items[*].id").isEqualTo(List.of("T-0001"))
-                    .jsonPath("$.siguienteCursor").isEmpty();
+                    .jsonPath("$.nextCursor").isEmpty();
         }
 
         @ParameterizedTest
         @CsvSource({"4570033307", "4570099999"})
         void accountOfAnotherClientIsForbidden(String account) {
-            get("C-1001", "cuentaOrigen=" + account)
+            get("C-1001", "sourceAccount=" + account)
                     .expectStatus().isForbidden()
-                    .expectBody().jsonPath("$.codigo").isEqualTo("CUENTA_NO_AUTORIZADA");
+                    .expectBody().jsonPath("$.code").isEqualTo("CUENTA_NO_AUTORIZADA");
         }
 
         @Test
         void missingAccountIsInvalid() {
-            get("C-1001", "limite=5")
+            get("C-1001", "limit=5")
                     .expectStatus().isBadRequest()
-                    .expectBody().jsonPath("$.campos[0].campo").isEqualTo("cuentaOrigen");
+                    .expectBody().jsonPath("$.fields[0].field").isEqualTo("sourceAccount");
         }
 
         @Test
         void invalidParametersAreListed() {
-            get("C-1001", "cuentaOrigen=123&limite=101")
+            get("C-1001", "sourceAccount=123&limit=101")
                     .expectStatus().isBadRequest()
                     .expectBody()
-                    .jsonPath("$.codigo").isEqualTo("DATOS_INVALIDOS")
-                    .jsonPath("$.campos[*].campo").value(Matchers.containsInAnyOrder("cuentaOrigen", "limite"));
+                    .jsonPath("$.code").isEqualTo("DATOS_INVALIDOS")
+                    .jsonPath("$.fields[*].field").value(Matchers.containsInAnyOrder("sourceAccount", "limit"));
         }
     }
 
@@ -285,34 +285,34 @@ class TransferIntegrationTest {
                     .bodyValue(body("4570018821", "4570033307", 1000))
                     .exchange()
                     .expectStatus().isUnauthorized()
-                    .expectBody().jsonPath("$.codigo").isEqualTo("NO_AUTENTICADO");
+                    .expectBody().jsonPath("$.code").isEqualTo("NO_AUTENTICADO");
         }
 
         @Test
         void sourceAccountOfAnotherClientIsForbidden() {
             post("C-1001", UUID.randomUUID(), body("4570033307", "4570026134", 1000))
                     .expectStatus().isForbidden()
-                    .expectBody().jsonPath("$.codigo").isEqualTo("CUENTA_NO_AUTORIZADA");
+                    .expectBody().jsonPath("$.code").isEqualTo("CUENTA_NO_AUTORIZADA");
         }
 
         @Test
         void listsEveryInvalidField() {
             post("C-1001", UUID.randomUUID(), """
-                    {"cuentaOrigen":"4570018821","cuentaDestino":"123","monto":500,"descripcion":"%s"}
+                    {"sourceAccount":"4570018821","destinationAccount":"123","amount":500,"description":"%s"}
                     """.formatted("x".repeat(61)))
                     .expectStatus().isBadRequest()
                     .expectBody()
-                    .jsonPath("$.codigo").isEqualTo("DATOS_INVALIDOS")
-                    .jsonPath("$.campos.length()").isEqualTo(3);
+                    .jsonPath("$.code").isEqualTo("DATOS_INVALIDOS")
+                    .jsonPath("$.fields.length()").isEqualTo(3);
         }
 
         @Test
         void amountMustBeAnInteger() {
             post("C-1001", UUID.randomUUID(), """
-                    {"cuentaOrigen":"4570018821","cuentaDestino":"4570033307","monto":250000.5}
+                    {"sourceAccount":"4570018821","destinationAccount":"4570033307","amount":250000.5}
                     """)
                     .expectStatus().isBadRequest()
-                    .expectBody().jsonPath("$.campos[0].campo").isEqualTo("monto");
+                    .expectBody().jsonPath("$.fields[0].field").isEqualTo("amount");
         }
 
         @Test
@@ -324,7 +324,7 @@ class TransferIntegrationTest {
                     .bodyValue(body("4570018821", "4570033307", 1000))
                     .exchange()
                     .expectStatus().isBadRequest()
-                    .expectBody().jsonPath("$.campos[0].campo").isEqualTo("Idempotency-Key");
+                    .expectBody().jsonPath("$.fields[0].field").isEqualTo("Idempotency-Key");
         }
     }
 
@@ -375,6 +375,6 @@ class TransferIntegrationTest {
     }
 
     private static String body(String source, String destination, long amount) {
-        return "{\"cuentaOrigen\":\"%s\",\"cuentaDestino\":\"%s\",\"monto\":%d}".formatted(source, destination, amount);
+        return "{\"sourceAccount\":\"%s\",\"destinationAccount\":\"%s\",\"amount\":%d}".formatted(source, destination, amount);
     }
 }

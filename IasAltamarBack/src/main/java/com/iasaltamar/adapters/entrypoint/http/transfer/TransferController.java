@@ -29,25 +29,26 @@ public class TransferController {
     public Mono<ResponseEntity<?>> processTransfer(
             @RequestHeader("X-Cliente-Id") String clientId,
             @RequestHeader("Idempotency-Key") UUID idempotencyKey,
-            @Valid @RequestBody TransferDTO.Request request) {
-        return transferUseCase.processTransfer(request.toDomain(clientId, idempotencyKey))
-                .map(TransferController::toResponse);
+            @Valid @RequestBody TransferDTO.CreateTransferRequest request) {
+        return transferUseCase.processTransfer(request.toTransfer(clientId, idempotencyKey))
+                .map(TransferController::toHttpResponse);
     }
 
     @GetMapping
-    public Mono<TransferDTO.Page> getTransfers(
+    public Mono<TransferDTO.TransferHistoryPage> getTransfers(
             @RequestHeader("X-Cliente-Id") String clientId,
-            @Valid TransferDTO.Query query) {
-        return transferUseCase.getTransfers(clientId, query.sourceAccount(), query.cursorId(), query.pageSize())
-                .map(TransferDTO.Page::fromDomain);
+            @Valid TransferDTO.TransferHistoryFilter filter) {
+        return transferUseCase.getTransfers(
+                        clientId, filter.sourceAccount(), filter.cursorTransferId(), filter.pageSizeOrDefault())
+                .map(TransferDTO.TransferHistoryPage::fromTransferPage);
     }
 
-    private static ResponseEntity<?> toResponse(TransferResult result) {
+    private static ResponseEntity<?> toHttpResponse(TransferResult result) {
         Transfer transfer = result.transfer();
         if (!transfer.isApplied()) {
-            return ResponseEntity.unprocessableEntity().body(ErrorResponse.rejected(transfer.getRejectionReason()));
+            return ResponseEntity.unprocessableEntity().body(ErrorResponse.fromRejection(transfer.getRejectionReason()));
         }
         return ResponseEntity.status(result.replayed() ? HttpStatus.OK : HttpStatus.CREATED)
-                .body(TransferDTO.Response.fromDomain(transfer));
+                .body(TransferDTO.TransferReceiptResponse.fromTransfer(transfer));
     }
 }
