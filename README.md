@@ -99,7 +99,7 @@ Encabezados: `X-Cliente-Id` e `Idempotency-Key` (UUID, uno por intención de tra
 |---|---|---|
 | 201 | — | Transferencia aplicada. Respuesta: `id, status, sourceAccount, destinationAccount, amount, createdAt`; la cuenta de destino de un tercero viene enmascarada (`XXXXXX3307`) |
 | 200 | — | La clave ya se procesó con los mismos datos: respuesta original |
-| 400 | `DATOS_INVALIDOS` | Datos con formato inválido |
+| 400 | `DATOS_INVALIDOS` | Datos con formato inválido; `fields` lista cada campo con su mensaje, por ejemplo `[{"field":"amount","message":"Must be at least 1,000"}]` |
 | 401 | `NO_AUTENTICADO` | Falta `X-Cliente-Id` |
 | 403 | `CUENTA_NO_AUTORIZADA` | La cuenta de origen no es del cliente |
 | 409 | `IDEMPOTENCIA_CONFLICTO` | La clave ya se usó con otros datos |
@@ -139,6 +139,23 @@ Encabezado: `X-Cliente-Id`.
 | 400 | `DATOS_INVALIDOS` | `sourceAccount`, `limit` o `cursor` inválidos |
 | 401 | `NO_AUTENTICADO` | Falta `X-Cliente-Id` |
 | 403 | `CUENTA_NO_AUTORIZADA` | La cuenta no es del cliente (o no existe) |
+
+### Probar la API a mano
+
+Con el corte levantado, una transferencia del cliente `C-1001` y la consulta de su cuenta:
+
+```bash
+curl -i -X POST http://localhost:8081/v1/transferencias \
+  -H "Content-Type: application/json" \
+  -H "X-Cliente-Id: C-1001" \
+  -H "Idempotency-Key: 0b6c1e5a-8a4f-4f43-9b8e-2f3d4c5b6a71" \
+  -d '{"sourceAccount":"4570018821","destinationAccount":"4570033307","amount":250000,"description":"Arriendo diciembre"}'
+
+curl -i "http://localhost:8081/v1/transferencias?sourceAccount=4570018821&limit=5" \
+  -H "X-Cliente-Id: C-1001"
+```
+
+Repetir el POST con la misma `Idempotency-Key` devuelve 200 con la misma respuesta; cambiar el monto con esa clave devuelve 409.
 
 ## Pantalla «Transferir»
 
