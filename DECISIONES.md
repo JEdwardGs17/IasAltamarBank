@@ -13,6 +13,8 @@ Inicio: 2026-12-04 21:37 (UTC−5) · Fin de la Parte 1: <pendiente> · Fin: <pe
 | S-07 | Sin `X-Cliente-Id` se responde 401 `NO_AUTENTICADO`. | El contrato no define el caso y sin cliente no se puede autorizar nada. | Con autenticación real lo resolvería el filtro de seguridad. |
 | S-08 | Repetir una intención que fue rechazada devuelve el mismo 422. | El contrato pide "la misma respuesta original" y la original fue un 422. | Se respondería 200 con la transferencia rechazada. |
 | S-09 | Las transferencias entre cuentas propias cuentan para el límite diario. | El glosario suma "las transferencias aplicadas desde todas sus cuentas", sin excepciones. | Se excluirían en `sumAppliedAmount`. |
+| S-10 | El GET devuelve solo las transferencias enviadas desde la cuenta (`cuentaOrigen`), incluidas las rechazadas con su motivo. | El parámetro se llama `cuentaOrigen` y el histórico de la semilla incluye una rechazada. | Se agregaría un parámetro para incluir las recibidas. |
+| S-11 | Un cursor que no existe devuelve una página vacía. | El cursor solo lo genera la API; un valor inventado no debe revelar nada. | Se respondería 400. |
 
 ## Decisiones
 
@@ -195,6 +197,33 @@ Inicio: 2026-12-04 21:37 (UTC−5) · Fin de la Parte 1: <pendiente> · Fin: <pe
 - **Por qué:** Cada regla del contrato tiene una prueba que la demuestra contra el motor real.
 - **Consecuencias y trade-offs:** Las pruebas de integración requieren Docker.
 - **Dónde se ve:** `IasAltamarBack/src/test`.
+
+### D-21 Paginación con cursor (keyset) en lugar de offset
+- **Tema:** rendimiento
+- **Contexto:** La cuenta 8800004417 tiene 400.000 transferencias y el incidente del 30 de noviembre lo causó una consulta que traía todo el histórico.
+- **Alternativas consideradas:** (a) `page` y `size` con `OFFSET` y un `COUNT(*)`, como IASBank: simple, pero cada página profunda recorre todas las filas anteriores y el conteo recorre la cuenta completa en cada consulta. (b) Cursor: la siguiente página empieza después de la última transferencia recibida, comparando `(created_at, id)`.
+- **Decisión:** (b). El cursor es el id de la última transferencia de la página (`T-0003`) y se piden `limite + 1` filas para saber si hay otra página, sin contar el total.
+- **Por qué:** El costo de cada página es el mismo sin importar la profundidad. Medido con 400.000 transferencias: la primera página responde en 20 ms y la página en la posición 390.000 en 31 ms (0,24 ms en la base de datos).
+- **Consecuencias y trade-offs:** No se puede saltar a una página arbitraria ni mostrar el total de páginas; para un histórico que se recorre hacia atrás no hace falta.
+- **Dónde se ve:** `TransferRepository.findFirstPage` y `findPageAfter`, `TransferPage`.
+
+### D-22 Orden por fecha de creación y desempate por id
+- **Tema:** datos
+- **Contexto:** En los datos del enunciado el orden de los ids no coincide con el de las fechas (T-0006 se creó antes que T-0005).
+- **Alternativas consideradas:** (a) Ordenar por id: más simple, pero muestra mal el histórico. (b) Ordenar por `created_at DESC, id DESC`.
+- **Decisión:** (b). El id solo desempata transferencias creadas en el mismo segundo.
+- **Por qué:** El contrato pide de la más reciente a la más antigua. Hay una prueba que lo demuestra.
+- **Consecuencias y trade-offs:** El índice debe incluir ambas columnas en ese orden (D-11).
+- **Dónde se ve:** `TransferRepository`, `idx_transfers_history`.
+
+### D-23 Autorización y enmascaramiento del GET con las cuentas del cliente
+- **Tema:** seguridad
+- **Contexto:** Solo se consultan cuentas del cliente, y los destinos de terceros deben ir enmascarados.
+- **Alternativas consideradas:** (a) Una consulta para autorizar y otra por cada transferencia para saber si el destino es propio. (b) Una consulta con las cuentas del cliente que sirve para las dos cosas.
+- **Decisión:** (b). Si `cuentaOrigen` no está entre las cuentas del cliente se responde 403 (igual si no existe); los destinos que no están en ese conjunto se enmascaran.
+- **Por qué:** Dos consultas por página en total, sin importar cuántas transferencias tenga.
+- **Consecuencias y trade-offs:** Ninguna relevante: un cliente tiene pocas cuentas.
+- **Dónde se ve:** `TransferUseCaseImpl.getTransfers`.
 
 ## Lo que dejé fuera y por qué
 

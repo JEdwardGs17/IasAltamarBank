@@ -67,6 +67,39 @@ Encabezados: `X-Cliente-Id` e `Idempotency-Key` (UUID, uno por intención de tra
 | 409 | `IDEMPOTENCIA_CONFLICTO` | La clave ya se usó con otros datos |
 | 422 | `MISMA_CUENTA`, `CUENTA_ORIGEN_NO_DISPONIBLE`, `CUENTA_DESTINO_NO_DISPONIBLE`, `SALDO_INSUFICIENTE`, `LIMITE_DIARIO_EXCEDIDO` | Regla de negocio incumplida; la transferencia queda rechazada sin mover saldos |
 
+### `GET /v1/transferencias`
+
+Transferencias enviadas desde una cuenta del cliente, de la más reciente a la más antigua (por `creadaEn`), paginadas con cursor.
+
+Encabezado: `X-Cliente-Id`.
+
+| Parámetro | Obligatorio | Descripción |
+|---|---|---|
+| `cuentaOrigen` | Sí | Cuenta del cliente, 10 dígitos |
+| `limite` | No | Transferencias por página, de 1 a 100 (por defecto 20) |
+| `cursor` | No | Valor de `siguienteCursor` de la página anterior; sin él se obtiene la primera página |
+
+```json
+{
+  "items": [
+    {"id":"T-0004","estado":"RECHAZADA","motivo":"CUENTA_DESTINO_NO_DISPONIBLE","cuentaOrigen":"4570018821",
+     "cuentaDestino":"XXXXXX1952","monto":300000,"descripcion":null,"creadaEn":"2026-12-02T02:10:00Z"},
+    {"id":"T-0003","estado":"APLICADA","motivo":null,"cuentaOrigen":"4570018821",
+     "cuentaDestino":"4570026134","monto":800000,"descripcion":null,"creadaEn":"2026-12-02T01:30:00Z"}
+  ],
+  "siguienteCursor": "T-0003"
+}
+```
+
+`siguienteCursor` es `null` en la última página. Las cuentas de destino de terceros vienen enmascaradas.
+
+| Estado | Código | Cuándo |
+|---|---|---|
+| 200 | — | Página de transferencias |
+| 400 | `DATOS_INVALIDOS` | `cuentaOrigen`, `limite` o `cursor` inválidos |
+| 401 | `NO_AUTENTICADO` | Falta `X-Cliente-Id` |
+| 403 | `CUENTA_NO_AUTORIZADA` | La cuenta no es del cliente (o no existe) |
+
 ## Desarrollo local
 
 ```bash
