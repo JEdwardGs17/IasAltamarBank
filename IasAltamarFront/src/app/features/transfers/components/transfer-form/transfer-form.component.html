@@ -1,0 +1,111 @@
+<form [formGroup]="form" (ngSubmit)="submit()" class="form-grid" novalidate>
+  <div class="field">
+    <label for="sourceAccount">Cuenta de origen</label>
+    <select
+      id="sourceAccount"
+      class="input"
+      formControlName="sourceAccount"
+      required
+      [attr.aria-invalid]="hasError('sourceAccount')"
+      [attr.aria-describedby]="describedBy('sourceAccount')"
+      (change)="selectSource(form.controls.sourceAccount.value)"
+    >
+      <option value="" disabled>Selecciona una cuenta</option>
+      @for (account of accounts(); track account.number) {
+        <option [value]="account.number">{{ account.alias }} · {{ account.number }}</option>
+      }
+    </select>
+    <span id="sourceAccount-hint" class="hint">Cuentas de tu sesión</span>
+    @if (hasError('sourceAccount')) {
+      <span id="sourceAccount-error" class="error">{{ errorMessage('sourceAccount') }}</span>
+    }
+  </div>
+
+  <div class="field">
+    <label for="destinationChoice">Cuenta de destino</label>
+    <select
+      id="destinationChoice"
+      class="input"
+      formControlName="destinationChoice"
+      required
+      [attr.aria-invalid]="hasError('destinationChoice')"
+      [attr.aria-describedby]="describedBy('destinationChoice')"
+      (change)="selectDestination(form.controls.destinationChoice.value)"
+    >
+      <option value="" disabled>Selecciona una cuenta</option>
+      @for (account of destinationOptions(); track account.number) {
+        <option [value]="account.number">{{ account.alias }} · {{ account.number }}</option>
+      }
+      <option [value]="otherDestination">Otra cuenta de Banco Altamar</option>
+    </select>
+    <span id="destinationChoice-hint" class="hint">Una de tus cuentas u otra cuenta del banco</span>
+    @if (hasError('destinationChoice')) {
+      <span id="destinationChoice-error" class="error">{{ errorMessage('destinationChoice') }}</span>
+    }
+  </div>
+
+  @if (isOtherDestination) {
+    <div class="field">
+      <label for="destinationAccount">Número de la cuenta de destino</label>
+      <input
+        id="destinationAccount"
+        class="input"
+        formControlName="destinationAccount"
+        placeholder="Ej. 4570033307"
+        inputmode="numeric"
+        autocomplete="off"
+        maxlength="10"
+        required
+        [attr.aria-invalid]="hasError('destinationAccount')"
+        [attr.aria-describedby]="describedBy('destinationAccount')"
+      />
+      <span id="destinationAccount-hint" class="hint">10 dígitos</span>
+      @if (hasError('destinationAccount')) {
+        <span id="destinationAccount-error" class="error">{{ errorMessage('destinationAccount') }}</span>
+      }
+    </div>
+  }
+
+  <div class="field">
+    <label for="amount">Monto (COP)</label>
+    <input
+      id="amount"
+      class="input"
+      formControlName="amount"
+      appAmountInput
+      placeholder="Ej. 250.000"
+      required
+      [attr.aria-invalid]="hasError('amount')"
+      [attr.aria-describedby]="describedBy('amount')"
+    />
+    <span id="amount-hint" class="hint">Entre $ 1.000 y $ 3.000.000</span>
+    @if (hasError('amount')) {
+      <span id="amount-error" class="error">{{ errorMessage('amount') }}</span>
+    }
+  </div>
+
+  <div class="field">
+    <label for="description">Descripción (opcional)</label>
+    <input
+      id="description"
+      class="input"
+      formControlName="description"
+      placeholder="Ej. Arriendo diciembre"
+      autocomplete="off"
+      [attr.maxlength]="descriptionMaxLength"
+      [attr.aria-invalid]="hasError('description')"
+      [attr.aria-describedby]="describedBy('description')"
+    />
+    <span id="description-hint" class="hint">
+      {{ form.controls.description.value.length }} de {{ descriptionMaxLength }} caracteres
+    </span>
+    @if (hasError('description')) {
+      <span id="description-error" class="error">{{ errorMessage('description') }}</span>
+    }
+  </div>
+
+  <button type="submit" class="btn btn-primary btn-block" [disabled]="processing()" [attr.aria-busy]="processing()">
+    <app-icon name="transfer" />
+    {{ processing() ? 'Procesando…' : 'Confirmar transferencia' }}
+  </button>
+</form>

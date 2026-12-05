@@ -1,0 +1,58 @@
+<div class="page">
+  <header class="page-header">
+    <h1>Transferir a cuentas Altamar</h1>
+    <p>Envía dinero al instante a cualquier cuenta de Banco Altamar.</p>
+  </header>
+
+  <div class="layout">
+    <section class="card" aria-labelledby="form-title">
+      <div class="card-header">
+        <div>
+          <h2 id="form-title">Datos de la transferencia</h2>
+          <p>Hasta $ 3.000.000 por transferencia y $ 5.000.000 al día.</p>
+        </div>
+      </div>
+      <app-transfer-form
+        [accounts]="accounts"
+        [selectedSource]="selectedSource()"
+        [processing]="processing()"
+        [serverFieldErrors]="serverFieldErrors()"
+        (submitted)="confirmTransfer($event)"
+        (sourceAccountChange)="changeSource($event)"
+      />
+    </section>
+
+    <section class="card" aria-labelledby="result-title">
+      <div class="card-header">
+        <h2 id="result-title">Comprobante</h2>
+      </div>
+
+      <div role="alert">
+        @if (errorMessage(); as message) {
+          <div class="alert">
+            <app-icon name="error" />
+            <span>{{ message }}</span>
+          </div>
+        }
+      </div>
+
+      @if (receipt(); as receipt) {
+        <app-transfer-receipt [receipt]="receipt" />
+      } @else if (!errorMessage()) {
+        <div class="empty-state">
+          <app-icon name="receipt" />
+          <strong>Aún no hay comprobante</strong>
+          <span>Completa los datos y confirma la transferencia.</span>
+        </div>
+      }
+    </section>
+  </div>
+
+  <app-transfer-history
+    [sourceAccount]="selectedSource()"
+    [transfers]="history()"
+    [hasMore]="nextCursor() !== null"
+    [loading]="loadingHistory()"
+    (loadMore)="loadMoreHistory()"
+  />
+</div>

@@ -1,0 +1,83 @@
+.receipt {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+header {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 1rem;
+  border-radius: var(--radius-sm);
+  background: var(--success-soft);
+
+  h3 {
+    margin: 0;
+    color: var(--success);
+    font-size: 1.05rem;
+  }
+
+  p {
+    margin-top: 0.15rem;
+    font-size: 0.875rem;
+  }
+}
+
+.status-icon {
+  display: grid;
+  place-items: center;
+  color: var(--success);
+
+  app-icon {
+    width: 2rem;
+    height: 2rem;
+  }
+}
+
+.amount {
+  font-size: 2rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.route {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  color: var(--text-muted);
+
+  div {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  small {
+    font-size: 0.75rem;
+  }
+
+  strong {
+    color: var(--text);
+    font-size: 1rem;
+    overflow-wrap: anywhere;
+  }
+}
+
+.details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 1rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border);
+
+  dt {
+    margin-bottom: 0.25rem;
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+}

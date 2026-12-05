@@ -7,6 +7,12 @@ spring:
     username: altamar
     password: altamar
 
+  jackson:
+    deserialization:
+      accept-float-as-int: false
+    mapper:
+      allow-coercion-of-scalars: false
+
 server:
   port: 8081
 

@@ -1,0 +1,69 @@
+<section class="card" aria-labelledby="history-title" [attr.aria-busy]="loading()">
+  <div class="card-header">
+    <div>
+      <h2 id="history-title">Transferencias de la cuenta {{ sourceAccount() }}</h2>
+      <p>De la más reciente a la más antigua.</p>
+    </div>
+  </div>
+
+  @if (transfers().length === 0 && !loading()) {
+    <div class="empty-state">
+      <app-icon name="inbox" />
+      <strong>Esta cuenta aún no tiene transferencias</strong>
+      <span>Las transferencias que envíes aparecerán aquí.</span>
+    </div>
+  } @else {
+    <div class="table-wrapper" tabindex="0" role="region" aria-label="Tabla de transferencias">
+      <table class="table">
+        <caption class="sr-only">
+          Transferencias enviadas desde la cuenta {{ sourceAccount() }}, de la más reciente a la más antigua
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Fecha</th>
+            <th scope="col">Comprobante</th>
+            <th scope="col">Destino</th>
+            <th scope="col" class="num">Monto</th>
+            <th scope="col">Estado</th>
+            <th scope="col">Detalle</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (transfer of transfers(); track transfer.id) {
+            <tr>
+              <td>
+                <span class="date">
+                  {{ transfer.createdAt | date: 'dd/MM/yyyy' : '-0500' }}
+                  <small>{{ transfer.createdAt | date: 'HH:mm' : '-0500' }}</small>
+                </span>
+              </td>
+              <td class="mono">{{ transfer.id }}</td>
+              <td class="mono">{{ transfer.destinationAccount | maskedAccount }}</td>
+              <td class="num">{{ transfer.amount | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</td>
+              <td>
+                <span
+                  class="badge"
+                  [class.success]="transfer.status === 'APLICADA'"
+                  [class.danger]="transfer.status === 'RECHAZADA'"
+                >
+                  {{ statusLabels[transfer.status] }}
+                </span>
+              </td>
+              <td class="muted detail">
+                {{ transfer.rejectionReason ? reasonLabels[transfer.rejectionReason] : (transfer.description ?? '—') }}
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+  @if (hasMore()) {
+    <div class="history-footer">
+      <button type="button" class="btn btn-secondary" [disabled]="loading()" (click)="loadMore.emit()">
+        {{ loading() ? 'Cargando…' : 'Cargar más' }}
+      </button>
+    </div>
+  }
+</section>
