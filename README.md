@@ -44,6 +44,23 @@ cd IasAltamarBack && ./gradlew test
 
 Las pruebas de integración usan PostgreSQL real con Testcontainers (requiere Docker).
 
+## Medición de rendimiento
+
+Con el corte levantado y el volumen sintético cargado, `k6` envía 50 usuarios concurrentes al GET (cuenta 8800004417, 400.000 transferencias, primera y segunda página) y luego 50 al POST (repartidos entre 4 clientes). La prueba falla si el p95 supera 200 ms en el GET o 300 ms en el POST.
+
+```bash
+docker compose up --build -d
+docker compose exec -T postgres psql -U altamar -d ias_altamar < IasAltamarBack/scripts/generate-transfers.sql
+k6 run IasAltamarBack/perf/transfers-load.js
+```
+
+Resultado en un equipo de desarrollo (99.077 solicitudes, 0 errores):
+
+| Endpoint | p95 | Límite |
+|---|---|---|
+| GET `/v1/transferencias` | 45,78 ms | 200 ms |
+| POST `/v1/transferencias` | 145,56 ms | 300 ms |
+
 ## API
 
 Todas las llamadas requieren el encabezado `X-Cliente-Id`. Formato de error:

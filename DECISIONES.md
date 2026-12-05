@@ -225,6 +225,15 @@ Inicio: 2026-12-04 21:37 (UTC−5) · Fin de la Parte 1: <pendiente> · Fin: <pe
 - **Consecuencias y trade-offs:** Ninguna relevante: un cliente tiene pocas cuentas.
 - **Dónde se ve:** `TransferUseCaseImpl.getTransfers`.
 
+### D-24 Medición de rendimiento con k6
+- **Tema:** pruebas
+- **Contexto:** El enunciado exige p95 de hasta 300 ms en el POST y 200 ms en el GET, con 50 solicitudes concurrentes y los volúmenes de 4.1.
+- **Alternativas consideradas:** (a) Gatling: potente, pero requiere un proyecto Scala/Java aparte. (b) JMeter: pesado de versionar (XML). (c) k6: un script JavaScript corto, con umbrales que hacen fallar la prueba si no se cumple el p95.
+- **Decisión:** (c). Un escenario de 50 usuarios sobre el GET de 8800004417 (400.000 transferencias, primera y segunda página) y otro de 50 usuarios sobre el POST, repartido entre 4 clientes con claves de idempotencia distintas.
+- **Por qué:** El resultado queda verificable con un comando. Medido: GET p95 45,78 ms y POST p95 145,56 ms, 99.077 solicitudes sin errores.
+- **Consecuencias y trade-offs:** La medición se hizo en un equipo de desarrollo con todo en Docker; en producción se repetiría con datos y red reales. Los POST de un mismo cliente esperan su turno por el bloqueo (D-15), por eso el POST es más lento que el GET.
+- **Dónde se ve:** `IasAltamarBack/perf/transfers-load.js`.
+
 ## Lo que dejé fuera y por qué
 
 ## Si tuviera más tiempo
