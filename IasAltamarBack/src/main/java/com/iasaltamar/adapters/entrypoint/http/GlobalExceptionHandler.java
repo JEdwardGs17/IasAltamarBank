@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.bind.support.WebExchangeBindException;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.server.MissingRequestValueException;
 import org.springframework.web.server.ServerWebInputException;
 
@@ -23,6 +24,16 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleValidation(WebExchangeBindException ex) {
         List<ErrorResponse.Campo> campos = ex.getFieldErrors().stream()
                 .map(error -> new ErrorResponse.Campo(error.getField(), error.getDefaultMessage()))
+                .toList();
+        return ResponseEntity.badRequest().body(ErrorResponse.invalidData(campos));
+    }
+
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    public ResponseEntity<ErrorResponse> handleParameterValidation(HandlerMethodValidationException ex) {
+        List<ErrorResponse.Campo> campos = ex.getParameterValidationResults().stream()
+                .map(result -> new ErrorResponse.Campo(
+                        result.getMethodParameter().getParameterName(),
+                        result.getResolvableErrors().get(0).getDefaultMessage()))
                 .toList();
         return ResponseEntity.badRequest().body(ErrorResponse.invalidData(campos));
     }

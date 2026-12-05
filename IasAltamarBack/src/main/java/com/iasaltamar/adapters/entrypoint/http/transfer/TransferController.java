@@ -1,17 +1,23 @@
 package com.iasaltamar.adapters.entrypoint.http.transfer;
 
 import com.iasaltamar.adapters.entrypoint.http.ErrorResponse;
+import com.iasaltamar.core.domain.constants.PaginationConstants;
 import com.iasaltamar.core.domain.dto.TransferResult;
 import com.iasaltamar.core.domain.model.Transfer;
 import com.iasaltamar.core.ports.input.TransferUseCase;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Pattern;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
 
@@ -31,6 +37,30 @@ public class TransferController {
             @Valid @RequestBody TransferDto.Request request) {
         return transferUseCase.processTransfer(request.toDomain(clientId, idempotencyKey))
                 .map(TransferController::toResponse);
+    }
+
+    @GetMapping
+    public Mono<TransferDto.Page> getTransfers(
+            @RequestHeader("X-Cliente-Id") String clientId,
+
+            @RequestParam
+            @Pattern(regexp = "\\d{10}", message = "Debe tener 10 dígitos")
+            String cuentaOrigen,
+
+            @RequestParam(required = false)
+            @Pattern(regexp = "T-\\d{4,18}", message = "No es un cursor válido")
+            String cursor,
+
+            @RequestParam(required = false)
+            @Min(value = 1, message = "Debe ser mínimo 1")
+            @Max(value = PaginationConstants.MAX_PAGE_SIZE, message = "Debe ser máximo 100")
+            Integer limite) {
+        return transferUseCase.getTransfers(
+                        clientId,
+                        cuentaOrigen,
+                        TransferDto.parseId(cursor),
+                        limite == null ? PaginationConstants.DEFAULT_PAGE_SIZE : limite)
+                .map(TransferDto.Page::fromDomain);
     }
 
     private static ResponseEntity<?> toResponse(TransferResult result) {

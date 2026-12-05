@@ -1,6 +1,8 @@
 package com.iasaltamar.adapters.entrypoint.http.transfer;
 
+import com.iasaltamar.adapters.entrypoint.http.ErrorResponse;
 import com.iasaltamar.core.domain.constants.TransferConstants;
+import com.iasaltamar.core.domain.dto.TransferPage;
 import com.iasaltamar.core.domain.model.Transfer;
 import com.iasaltamar.core.domain.model.TransferStatus;
 import jakarta.validation.constraints.Max;
@@ -10,6 +12,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 public final class TransferDto {
@@ -71,8 +74,47 @@ public final class TransferDto {
         }
     }
 
+    public record Item(
+            String id,
+            String estado,
+            String motivo,
+            String cuentaOrigen,
+            String cuentaDestino,
+            long monto,
+            String descripcion,
+            Instant creadaEn
+    ) {
+
+        public static Item fromDomain(Transfer transfer) {
+            return new Item(
+                    formatId(transfer.getId()),
+                    statusName(transfer.getStatus()),
+                    transfer.getRejectionReason() == null ? null : ErrorResponse.rejected(transfer.getRejectionReason()).codigo(),
+                    transfer.getSourceAccount(),
+                    transfer.getDestinationAccount(),
+                    transfer.getAmount(),
+                    transfer.getDescription(),
+                    transfer.getCreatedAt()
+            );
+        }
+    }
+
+    public record Page(List<Item> items, String siguienteCursor) {
+
+        public static Page fromDomain(TransferPage page) {
+            return new Page(
+                    page.items().stream().map(Item::fromDomain).toList(),
+                    page.nextCursor() == null ? null : formatId(page.nextCursor())
+            );
+        }
+    }
+
     static String formatId(Long id) {
         return String.format("T-%04d", id);
+    }
+
+    static Long parseId(String id) {
+        return id == null ? null : Long.valueOf(id.substring(2));
     }
 
     static String statusName(TransferStatus status) {
