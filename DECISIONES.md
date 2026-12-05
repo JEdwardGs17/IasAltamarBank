@@ -9,6 +9,10 @@ Inicio: 2026-12-04 21:37 (UTC−5) · Fin de la Parte 1: <pendiente> · Fin: <pe
 | S-03 | Las transferencias históricas de 4.1 se cargan tal cual, sin revalidarlas. | En hora de Colombia, C-1001 aplicó 5,1M el 1 de diciembre (T-0003 es 2026-12-02T01:30Z, o sea 20:30 del 1 de diciembre en Colombia), más que el límite de 5M; en UTC ese día suma 4,3M, así que el sistema anterior probablemente calculaba el día en UTC. El histórico es un hecho y la regla aplica a transferencias nuevas. | T-0003 se marcaría para revisión; la regla no cambia. |
 | S-04 | Los saldos de 4.1 son los saldos actuales y no se recalculan desde el histórico. | La tabla los entrega como el estado de las cuentas. | Un proceso de conciliación recalcularía los saldos. |
 | S-05 | Las 400.000 transferencias sintéticas son del cliente E-9001, aplicadas, repartidas entre las demás cuentas activas, terminan antes del día actual y no modifican saldos. | Son histórico para medir rendimiento; tocar saldos o el límite de hoy alteraría las pruebas funcionales. | Se ajusta `generate-transfers.sql`. |
+| S-06 | Una cuenta de origen propia pero bloqueada responde 422 `CUENTA_ORIGEN_NO_DISPONIBLE`. | El enunciado exige que ambas cuentas estén disponibles, pero el contrato solo trae el código para el destino. | Se cambia el código en `ErrorResponse.rejected`. |
+| S-07 | Sin `X-Cliente-Id` se responde 401 `NO_AUTENTICADO`. | El contrato no define el caso y sin cliente no se puede autorizar nada. | Con autenticación real lo resolvería el filtro de seguridad. |
+| S-08 | Repetir una intención que fue rechazada devuelve el mismo 422. | El contrato pide "la misma respuesta original" y la original fue un 422. | Se respondería 200 con la transferencia rechazada. |
+| S-09 | Las transferencias entre cuentas propias cuentan para el límite diario. | El glosario suma "las transferencias aplicadas desde todas sus cuentas", sin excepciones. | Se excluirían en `sumAppliedAmount`. |
 
 ## Decisiones
 
@@ -119,6 +123,78 @@ Inicio: 2026-12-04 21:37 (UTC−5) · Fin de la Parte 1: <pendiente> · Fin: <pe
 - **Por qué:** Carga los datos en ~8 s, siempre produce los mismos datos y se puede ejecutar varias veces (borra antes las filas sintéticas).
 - **Consecuencias y trade-offs:** No pasa por las reglas de negocio, lo cual es intencional para datos históricos.
 - **Dónde se ve:** `IasAltamarBack/scripts/generate-transfers.sql`.
+
+### D-13 Validación de entrada con `@Valid` en el DTO
+- **Tema:** diseño
+- **Contexto:** El 400 `DATOS_INVALIDOS` debe listar los campos inválidos con los nombres del contrato.
+- **Alternativas consideradas:** (a) Validar a mano en el controller: más código y fácil de olvidar. (b) Bean Validation (`@NotNull`, `@Pattern`, `@Min`, `@Max`, `@Size`) en el DTO, como IASBank.
+- **Decisión:** (b). Los records que representan el JSON del contrato (`TransferDto`, `ErrorResponse`) usan los nombres del contrato (`cuentaOrigen`, `monto`...), así cada error sale con el nombre correcto del campo. Jackson no acepta decimales ni textos en `monto` (`accept-float-as-int` y `allow-coercion-of-scalars` en `false`).
+- **Por qué:** Las reglas de formato quedan declaradas en un solo lugar y Spring las ejecuta antes de llegar al caso de uso.
+- **Consecuencias y trade-offs:** Los errores de encabezados (`Idempotency-Key`) y los del cuerpo se reportan por separado.
+- **Dónde se ve:** `TransferDto`, `GlobalExceptionHandler`, `application.yml`.
+
+### D-14 Reglas de negocio en el modelo y rechazo como `BusinessRuleException`
+- **Tema:** diseño
+- **Contexto:** Las reglas (cuentas distintas, ambas activas, saldo y límite diario) deciden el código 422, y una transferencia rechazada se guarda sin mover dinero.
+- **Alternativas consideradas:** (a) Todas las validaciones en el caso de uso: el caso de uso crece y las reglas no se prueban aisladas. (b) Cada regla en la entidad dueña del dato (`Account.withdraw`, `Transfer.validateDifferentAccounts`, `Transfer.validateDailyLimit`), lanzando `BusinessRuleException` con su `RejectionReason`, como IASBank.
+- **Decisión:** (b). El caso de uso valida en orden (misma cuenta, origen activo, destino activo, límite diario, saldo) y, si alguna regla falla, guarda la transferencia como rechazada con `onErrorResume`.
+- **Por qué:** Cada regla vive con sus datos y se prueba sola; el caso de uso solo orquesta.
+- **Consecuencias y trade-offs:** El orden de validación define qué código recibe el cliente cuando fallan varias reglas a la vez.
+- **Dónde se ve:** `Account`, `Transfer`, `TransferUseCaseImpl`.
+
+### D-15 Bloqueo pesimista con `SELECT ... FOR UPDATE`
+- **Tema:** rendimiento
+- **Contexto:** Un cliente puede transferir al mismo tiempo desde la app y el portal, incluso desde cuentas distintas; el saldo y el límite diario (que suma todas sus cuentas) nunca pueden violarse.
+- **Alternativas consideradas:** (a) Bloqueo optimista con versión: con concurrencia obliga a reintentar y no protege el límite entre cuentas distintas. (b) `UPDATE ... WHERE balance >= monto`: protege el saldo pero no el límite diario. (c) Aislamiento `SERIALIZABLE`: correcto, pero hay que reintentar los fallos de serialización. (d) Bloquear con `FOR UPDATE` todas las cuentas del cliente más la de destino, ordenadas por número, dentro de una transacción `READ COMMITTED`.
+- **Decisión:** (d).
+- **Por qué:** Las transferencias del mismo cliente se procesan de a una, así la suma del día y el saldo siempre están actualizados; el orden fijo evita deadlocks. Probado con 16 transferencias simultáneas desde las dos cuentas de C-1001: se aplicaron exactamente 5M.
+- **Consecuencias y trade-offs:** Las transferencias de un mismo cliente esperan su turno (milisegundos).
+- **Dónde se ve:** `AccountRepository.lockForTransfer`, `TransactionAdapter`.
+
+### D-16 Idempotencia: consulta de la clave después del bloqueo
+- **Tema:** patrón
+- **Contexto:** El reintento de una misma intención no puede aplicar la transferencia dos veces.
+- **Alternativas consideradas:** (a) Buscar la clave antes de bloquear: dos reintentos simultáneos no la encontrarían y uno fallaría contra la restricción única. (b) Buscarla después de bloquear las cuentas.
+- **Decisión:** (b). Misma clave y mismos datos (`isSameRequestAs`, como IASBank): se devuelve el resultado original (200, o el mismo 422). Misma clave con otros datos: 409 `IDEMPOTENCIA_CONFLICTO`.
+- **Por qué:** El bloqueo hace que el reintento espere al original y encuentre su clave ya guardada. Probado con 10 reintentos simultáneos: un 201, nueve 200 y una sola transferencia.
+- **Consecuencias y trade-offs:** Un 400 o 403 no se guarda, así que su reintento vuelve a evaluarse.
+- **Dónde se ve:** `TransferUseCaseImpl.findOriginal`.
+
+### D-17 Enmascaramiento y sin enumeración de cuentas
+- **Tema:** seguridad
+- **Contexto:** El número completo de una cuenta de tercero no puede salir del servidor, y las respuestas no deben revelar qué cuentas existen.
+- **Alternativas consideradas:** (a) Enmascarar todas las cuentas: oculta también las propias, que el cliente ya conoce. (b) Enmascarar solo las de terceros (`XXXXXX3307`), según el glosario.
+- **Decisión:** (b), en el caso de uso, antes de que el resultado llegue al controller. Un destino inexistente responde igual que uno bloqueado (`CUENTA_DESTINO_NO_DISPONIBLE`) y un origen ajeno o inexistente responde 403.
+- **Por qué:** El controller nunca recibe el número completo de un tercero, y no se puede averiguar si una cuenta existe.
+- **Consecuencias y trade-offs:** Un error de digitación en el destino recibe un mensaje genérico.
+- **Dónde se ve:** `Transfer.maskDestination`, `TransferUseCaseImpl`.
+
+### D-18 Formato de errores con `GlobalExceptionHandler`
+- **Tema:** diseño
+- **Contexto:** Todos los errores deben responder `{"codigo","mensaje","campos"}`.
+- **Alternativas consideradas:** (a) Armar el error en cada controller. (b) Un `@RestControllerAdvice` y un `ErrorResponse` con los códigos del contrato, como IASBank.
+- **Decisión:** (b). Los rechazos de negocio se traducen a 422 con `ErrorResponse.rejected(motivo)`.
+- **Por qué:** Un solo lugar define cómo se ve cada error.
+- **Consecuencias y trade-offs:** `campos` siempre viene, vacío cuando no aplica.
+- **Dónde se ve:** `GlobalExceptionHandler`, `ErrorResponse`.
+
+### D-19 Reloj inyectable y día calendario de Colombia
+- **Tema:** diseño
+- **Contexto:** El límite diario se cuenta por día calendario de Colombia (UTC−5) aunque el servidor opera en UTC, y debe probarse.
+- **Alternativas consideradas:** (a) `Instant.now()` directo: no se puede probar una hora concreta. (b) Un `Clock` inyectado.
+- **Decisión:** (b). El caso de uso calcula el inicio del día con `TransferConstants.COLOMBIA_OFFSET` y `creadaEn` se guarda en segundos.
+- **Por qué:** Las pruebas fijan la hora exacta y la respuesta coincide con el formato del contrato.
+- **Consecuencias y trade-offs:** Ninguna relevante.
+- **Dónde se ve:** `UseCaseConfig`, `TransferUseCaseImpl`.
+
+### D-20 Pruebas del POST
+- **Tema:** pruebas
+- **Contexto:** Hay que demostrar reglas, idempotencia y concurrencia, que dependen de la base de datos.
+- **Alternativas consideradas:** (a) Solo pruebas con mocks: no prueban los bloqueos. (b) Unitarias del modelo y del caso de uso, más integración HTTP con PostgreSQL real (Testcontainers), como IASBank.
+- **Decisión:** (b): 34 pruebas, incluidas 10 solicitudes simultáneas con la misma clave y 16 simultáneas desde las dos cuentas de un cliente.
+- **Por qué:** Cada regla del contrato tiene una prueba que la demuestra contra el motor real.
+- **Consecuencias y trade-offs:** Las pruebas de integración requieren Docker.
+- **Dónde se ve:** `IasAltamarBack/src/test`.
 
 ## Lo que dejé fuera y por qué
 

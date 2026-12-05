@@ -36,6 +36,37 @@ Carga 400.000 transferencias de la cuenta `8800004417` repartidas en 13 meses (r
 docker compose exec -T postgres psql -U altamar -d ias_altamar < IasAltamarBack/scripts/generate-transfers.sql
 ```
 
+## Pruebas
+
+```bash
+cd IasAltamarBack && ./gradlew test
+```
+
+Las pruebas de integración usan PostgreSQL real con Testcontainers (requiere Docker).
+
+## API
+
+Todas las llamadas requieren el encabezado `X-Cliente-Id`. Formato de error:
+`{"codigo":"...","mensaje":"...","campos":[{"campo":"...","mensaje":"..."}]}`.
+
+### `POST /v1/transferencias`
+
+Encabezados: `X-Cliente-Id` e `Idempotency-Key` (UUID, uno por intención de transferencia).
+
+```json
+{"cuentaOrigen":"4570018821","cuentaDestino":"4570033307","monto":250000,"descripcion":"Arriendo diciembre"}
+```
+
+| Estado | Código | Cuándo |
+|---|---|---|
+| 201 | — | Transferencia aplicada; la cuenta de destino de un tercero viene enmascarada |
+| 200 | — | La clave ya se procesó con los mismos datos: respuesta original |
+| 400 | `DATOS_INVALIDOS` | Datos con formato inválido |
+| 401 | `NO_AUTENTICADO` | Falta `X-Cliente-Id` |
+| 403 | `CUENTA_NO_AUTORIZADA` | La cuenta de origen no es del cliente |
+| 409 | `IDEMPOTENCIA_CONFLICTO` | La clave ya se usó con otros datos |
+| 422 | `MISMA_CUENTA`, `CUENTA_ORIGEN_NO_DISPONIBLE`, `CUENTA_DESTINO_NO_DISPONIBLE`, `SALDO_INSUFICIENTE`, `LIMITE_DIARIO_EXCEDIDO` | Regla de negocio incumplida; la transferencia queda rechazada sin mover saldos |
+
 ## Desarrollo local
 
 ```bash
